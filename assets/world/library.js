@@ -169,7 +169,7 @@ export default function create(ctx) {
     if (opts.instant) { ctx.lock(true); fade.style.background = '#f4dcae'; fade.style.opacity = 1; }
     const pushed = opts.instant ? null : push(spot, 1.2, '#f4dcae'); // dolly plays while fonts and shelves load
     try { await Promise.race([document.fonts.load('700 24px "Plus Jakarta Sans"'), wait(900)]); } catch (e) { /* fallback font */ }
-    try { build(m); await pushed; } catch (e) { console.error(e); disposeScene(); try { await pushed; } catch (e2) { /* ignore */ } ctx.setPlayerVisible(false); showList(m); busy = false; fadeTo(0, reduce() ? 250 : 500); return; } // no 3D: plain list
+    try { build(m); await pushed; } catch (e) { console.error(e); disposeScene(); try { await pushed; } catch (e2) { /* ignore */ } ctx.setPlayerVisible(false); showRacks(m); busy = false; fadeTo(0, reduce() ? 250 : 500); return; } // no 3D: the racks
     ctx.setPlayerVisible(false);
     openInterior();
     busy = false;
@@ -219,15 +219,32 @@ export default function create(ctx) {
 #wl-read b{flex:1;min-width:0;font:800 15px var(--font-sans);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #wl-read header .wl-btn{background:#2a190d;color:#f6e9cf}
 #wl-read iframe{flex:1;width:100%;border:0;background:#fff}
-@media (max-width:700px){#wl-read{align-items:flex-end;padding:0 8px 8px}#wl-read .sheet{width:100%;height:calc(100% - 72px)}}
+@media (max-width:720px){#wl-read{padding:0}#wl-read .sheet{width:100%;height:100%;border-radius:0}}
 #wl-joy{position:fixed;z-index:31;left:0;top:0;width:96px;height:96px;margin:-48px 0 0 -48px;border-radius:50%;border:2px solid rgba(246,227,184,.5);background:rgba(246,227,184,.1);pointer-events:none}
 #wl-joy i{position:absolute;left:50%;top:50%;width:40px;height:40px;margin:-20px;border-radius:50%;background:rgba(246,227,184,.75)}
-#wl-list{position:fixed;inset:0;z-index:30;overflow:auto;padding:76px 16px 40px;background:#2a190d;color:#f6e9cf;font-family:var(--font-sans)}
-#wl-list>div{max-width:640px;margin:0 auto}
-#wl-list h2{font:800 15px var(--font-sans);color:#e0a84a;margin:22px 0 8px}
-#wl-list ul{padding:0}#wl-list li{list-style:none;padding:10px 0;border-top:1px solid rgba(246,227,184,.15)}
-#wl-list b{display:block;font-size:15px}#wl-list time{font:500 12px var(--font-mono);color:#e0a84a}
-#wl-list p{font-size:13px;line-height:1.4;opacity:.85;margin-top:2px}#wl-list a{color:#e0a84a;font-size:13px;font-weight:700}
+#wl-list{position:fixed;inset:0;z-index:29;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;padding:calc(env(safe-area-inset-top) + 116px) 0 40px;background:#2a190d;color:#f6e9cf;font-family:var(--font-sans)}
+.racks .wl-top{background:#2a190d;box-shadow:0 2px 14px rgba(0,0,0,.5)}
+#wl-list h2.area{font:800 12px var(--font-sans);letter-spacing:.1em;text-transform:uppercase;color:#e0a84a;margin:24px 16px 10px}
+.rack{margin:0 12px 18px;border-radius:12px 12px 0 0;background:linear-gradient(#3a2412,#2c1a0c);border:6px solid #6e4524;border-bottom:0;box-shadow:inset 0 0 22px rgba(0,0,0,.55);content-visibility:auto;contain-intrinsic-size:auto 250px}
+.rack header{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:10px 12px 0}
+.rack header b{font:800 15px var(--font-sans);color:#f3d78c}.rack header span{font:500 12px var(--font-mono);color:#e0a84a;white-space:nowrap}
+.rack .row{display:flex;align-items:flex-end;gap:10px;overflow-x:auto;scroll-snap-type:x proximity;padding:12px 12px 0;scrollbar-width:none;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain}
+.rack .row::-webkit-scrollbar{display:none}
+.rack .plank{height:14px;margin:0 -6px;background:linear-gradient(#b0804f,#7a4e2a);border-radius:0 0 8px 8px;box-shadow:0 5px 8px rgba(0,0,0,.45)}
+.cv{position:relative;flex:0 0 auto;scroll-snap-align:start;width:112px;height:150px;min-height:44px;padding:12px 8px 26px 17px;text-align:left;border:0;border-radius:2px 6px 6px 2px;cursor:pointer;box-shadow:2px 3px 7px rgba(0,0,0,.5);overflow:hidden;font:800 13px/1.15 var(--font-sans);letter-spacing:-.01em}
+.cv.hasv{padding-top:26px}
+.cv::before{content:"";position:absolute;left:0;top:0;bottom:0;width:8px;background:rgba(255,255,255,.22)}
+.cv .t{display:-webkit-box;-webkit-line-clamp:6;-webkit-box-orient:vertical;overflow:hidden}
+.cv .g{position:absolute;left:17px;right:6px;bottom:8px;font:700 9px var(--font-sans);letter-spacing:.04em;text-transform:uppercase;opacity:.8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cv.sel{outline:3px solid #f3d78c;outline-offset:2px}
+.al{flex:0 0 auto;scroll-snap-align:start;align-self:stretch;width:28px;display:flex;align-items:center;justify-content:center;writing-mode:vertical-rl;transform:rotate(180deg);border-radius:4px;color:#fff;font:800 11px var(--font-sans);letter-spacing:.06em;text-transform:uppercase}
+.vd{display:inline-block;font:800 9px/1 var(--font-sans);letter-spacing:.04em;text-transform:uppercase;padding:3px 5px;border-radius:4px}
+.cv .vd{position:absolute;top:6px;right:6px}
+.vd-current{background:#2f7a4f;color:#fff}.vd-unclear{background:#d08a1c;color:#2a190d}.vd-saved{background:#3b5b7a;color:#fff}
+.vd-stale{background:#e5322d;color:#fff;font-size:11px;padding:4px 7px;box-shadow:0 0 0 2px #fff,0 2px 8px rgba(0,0,0,.5)}
+#wl-card .vd{display:inline-block;margin:0 0 8px;font-size:12px;padding:5px 9px}
+#wl-card .vd-stale{font-size:14px;padding:6px 11px}
+@media (max-width:720px){.wl-btn{min-height:44px}#wl-card .x{width:44px;min-height:44px}}
 `;
   const st2 = document.createElement('style'); st2.textContent = CSS2; document.head.append(st2);
 
@@ -248,8 +265,8 @@ export default function create(ctx) {
   document.body.append(ui);
   const joyEl = h('div', { id: 'wl-joy', hidden: true }, [h('i')]); document.body.append(joyEl);
   const cardEl = h('aside', { id: 'wl-card', className: 'wl-ui', hidden: true, role: 'dialog' }); cardEl.setAttribute('aria-label', 'Buku');
-  const cTitle = h('h2'), cDate = h('time'), cTags = h('div', { className: 'tags' }), cSum = h('p'), cGo = h('button', { type: 'button', className: 'wl-btn go', text: 'Baca' }), cX = h('button', { type: 'button', className: 'wl-btn x', text: '×' });
-  cX.setAttribute('aria-label', 'Tutup'); cardEl.append(cTitle, cDate, cTags, cSum, cGo, cX); document.body.append(cardEl);
+  const cVd = h('span', { className: 'vd', hidden: true }), cTitle = h('h2'), cDate = h('time'), cTags = h('div', { className: 'tags' }), cSum = h('p'), cGo = h('button', { type: 'button', className: 'wl-btn go', text: 'Baca' }), cX = h('button', { type: 'button', className: 'wl-btn x', text: '×' });
+  cX.setAttribute('aria-label', 'Tutup'); cardEl.append(cVd, cTitle, cDate, cTags, cSum, cGo, cX); document.body.append(cardEl);
   const rTitle = h('b'), rClose = h('button', { type: 'button', className: 'wl-btn', text: 'Tutup' }), rFrame = h('iframe', { title: 'Isi dokumen' }); rFrame.setAttribute('sandbox', FRAME_SANDBOX);
   const readEl = h('div', { id: 'wl-read', className: 'wl-ui', hidden: true }, [h('div', { className: 'sheet', role: 'dialog' }, [h('header', {}, [rTitle, rClose]), rFrame])]);
   readEl.firstChild.setAttribute('aria-modal', 'true'); readEl.firstChild.setAttribute('aria-label', 'Pembaca dokumen'); document.body.append(readEl);
@@ -257,7 +274,7 @@ export default function create(ctx) {
 
   // ---------- state ----------
   let scene = null, cam = null, aisles = [], pickShelf = [], pickBooks = [], tableGrp = null, boxes = [], room = { zBack: -18 }, stops = [], bookIndex = [];
-  let player, legL, legR, armL, armR;
+  let player, legL, legR, armL, armR, rackMode = false, rackSel = null;
   const W = { x: 0, z: 10.2, yaw: PI }; let walkPhase = 0, moveAmt = 0, path = [], mode = 'walk', shelf = null, pan = 0, panTo = 0, sel = null, curBook = null, snap = true, activeStop = null, matchSet = null;
   const camPos = new THREE.Vector3(), camLook = new THREE.Vector3(), tp = new THREE.Vector3(), tl = new THREE.Vector3();
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
@@ -270,8 +287,20 @@ export default function create(ctx) {
     scene = null; aisles = []; pickShelf = []; pickBooks = []; boxes = []; bookIndex = [];
   }
 
+  // manifest shelves -> areas (same grouping for the room and the racks); shelves outside the map go to "Lainnya"
+  function mapAreas(m) {
+    const books = m.books.filter((b) => b && b.title);
+    const areas = AREAS.map((a) => ({ ...a, books: books.filter((b) => a.shelves.includes(b.shelf)) }));
+    const mapped = new Set(AREAS.flatMap((a) => a.shelves)), odd = [...new Set(books.filter((b) => !mapped.has(b.shelf)).map((b) => String(b.shelf || 'Lainnya')))];
+    if (odd.length) areas.push({ id: 'other', name: 'Lainnya', side: 1, color: '#6b4524', shelves: odd, books: books.filter((b) => odd.includes(String(b.shelf || 'Lainnya'))) });
+    areas.forEach((a) => { a.shelves = a.shelves.filter((s) => a.books.some((b) => String(b.shelf || 'Lainnya') === s)); });
+    return areas;
+  }
+
   function build(m) {
-    disposeScene(); keys.clear(); joy = null; gest = null; path = []; mode = 'walk'; shelf = null; pan = panTo = 0; sel = null; curBook = null; snap = true; matchSet = null; search.value = '';
+    disposeScene(); rackMode = false;
+    keys.clear(); joy = null; gest = null; path = []; mode = 'walk'; shelf = null; pan = panTo = 0; sel = null; curBook = null; snap = true; matchSet = null; search.value = '';
+    if (innerWidth <= 720) { buildRacks(m); return; } // phones get the 2D racks, no 3D room at all
     scene = new THREE.Scene(); scene.background = new THREE.Color(0x1c0f07);
     cam = new THREE.PerspectiveCamera(50, 1, 0.1, 90); resize();
     scene.add(new THREE.AmbientLight(0xffd9a8, 1.0), new THREE.HemisphereLight(0xffe2b0, 0x7a4a24, 0.55));
@@ -314,11 +343,7 @@ export default function create(ctx) {
     const planks = (rep) => { const c = cv(32, 32), x = c.getContext('2d'); for (let j = 0; j < 4; j++) { x.fillStyle = ['#9a6a40', '#926238', '#a2723f', '#8c5d34'][j]; x.fillRect(0, j * 8, 32, 8); x.fillStyle = 'rgba(0,0,0,.28)'; x.fillRect(0, j * 8 + 7, 32, 1); } const t = tex(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rep[0], rep[1]); t.magFilter = THREE.NearestFilter; return t; };
 
     // data: manifest shelves -> areas; shelves outside the map go to an extra area on the right
-    const books = m.books.filter((b) => b && b.title);
-    const areas = AREAS.map((a) => ({ ...a, books: books.filter((b) => a.shelves.includes(b.shelf)) }));
-    const mapped = new Set(AREAS.flatMap((a) => a.shelves)), odd = [...new Set(books.filter((b) => !mapped.has(b.shelf)).map((b) => String(b.shelf || 'Lainnya')))];
-    if (odd.length) areas.push({ id: 'other', name: 'Lainnya', side: 1, color: '#6b4524', shelves: odd, books: books.filter((b) => odd.includes(String(b.shelf || 'Lainnya'))) });
-    areas.forEach((a) => { a.shelves = a.shelves.filter((s) => a.books.some((b) => String(b.shelf || 'Lainnya') === s)); });
+    const areas = mapAreas(m), books = m.books.filter((b) => b && b.title);
     const counts = { '-1': 0, 1: 0 }; areas.forEach((a) => { counts[a.side] += a.shelves.length; });
     const nz = Math.max(counts['-1'], counts[1], 1); room.zBack = GZ0 - (nz - 1) * PITCH - 4.2;
     const ZE = ZF + 10, RW = RX * 2, RD = ZE - room.zBack, cz = (ZE + room.zBack) / 2;
@@ -420,10 +445,11 @@ export default function create(ctx) {
   // ---------- preview, reader ----------
   function setSel(o) { if (sel) sel.position.z -= 0.14; sel = o; if (sel) sel.position.z += 0.14; }
   function showCard(b) {
+    const vv = String(b.verdict || ''); cVd.hidden = !vv; cVd.textContent = vv; cVd.className = 'vd' + (vv ? ' vd-' + vv.toLowerCase().split(' ')[0] : '');
     curBook = b; cTitle.textContent = String(b.title || ''); cDate.textContent = fmtDate(b.date); cDate.dateTime = String(b.date || '');
     cTags.replaceChildren(...(b.tags || []).map((t) => h('span', { text: String(t) }))); cSum.textContent = String(b.summary || ''); cardEl.hidden = false; 
   }
-  function hideCard() { cardEl.hidden = true; curBook = null; setSel(null); }
+  function hideCard() { cardEl.hidden = true; curBook = null; setSel(null); if (rackSel) { rackSel.classList.remove('sel'); rackSel = null; } }
   function previewMesh(o) { setSel(o); showCard(o.userData.book); if (mode === 'shelf' && portrait()) { panTo = clampPan(o.position.x); updatePg(); } }
   cX.addEventListener('click', hideCard);
   let readOpener = null;
@@ -457,6 +483,7 @@ export default function create(ctx) {
   prevB.addEventListener('click', () => page(-1)); nextB.addEventListener('click', () => page(1));
   function goToBook(b) {
     const e = bookIndex.find((x) => x.b === b); if (!e) return;
+    if (rackMode) { resList.hidden = true; e.el.scrollIntoView({ block: 'center', inline: 'center', behavior: reduce() ? 'auto' : 'smooth' }); previewRack(b, e.el); return; }
     resList.hidden = true; if (mode !== 'shelf' || shelf !== e.g) enterShelf(e.g);
     pan = panTo = clampPan(e.mesh.position.x); previewMesh(e.mesh); updatePg();
   }
@@ -590,22 +617,56 @@ export default function create(ctx) {
     renderer.render(scene, cam);
   }
 
-  // ---------- no-3D fallback: the plain list ----------
-  function showList(m) {
-    const by = new Map(); (m.books || []).forEach((b) => { const k = String(b.shelf || 'Lainnya'); (by.get(k) || by.set(k, []).get(k)).push(b); });
-    const wrap = h('div'); by.forEach((list, k) => { wrap.append(h('h2', { text: k })); const ul = h('ul'); list.sort(byNewest).forEach((b) => { ul.append(h('li', {}, [h('b', { text: String(b.title || '') }), h('time', { text: fmtDate(b.date) }), h('p', { text: String(b.summary || '') }), h('a', { text: 'Baca', href: bookUrl(b), target: '_blank', rel: 'noopener' })])); }); wrap.append(ul); });
-    listEl.replaceChildren(wrap); listEl.hidden = false; searchBox.hidden = true; ui.hidden = false; chips.hidden = true; inLib = true; document.body.classList.add('in-lib'); canvas.style.visibility = 'hidden'; ctx.setPlayerVisible(false);
+  // ---------- 2D racks: phones (<= 720px) and the no-WebGL fallback ----------
+  function coverEl(b, area) {
+    const bg = PALC[hash(b.slug || b.title) % PALC.length], v = String(b.verdict || '');
+    const e = h('button', { type: 'button', className: 'cv' + (v ? ' hasv' : '') }, [h('span', { className: 't', text: String(b.title || '') }), h('span', { className: 'g', text: String((b.tags || [])[0] || '') })]);
+    e.style.background = bg; e.style.color = lumi(bg) > 0.55 ? '#2b1b0e' : '#fbf1dc'; e.setAttribute('aria-label', String(b.title || ''));
+    if (v) e.append(h('span', { className: 'vd vd-' + v.toLowerCase().split(' ')[0], text: v }));
+    e.addEventListener('click', () => previewRack(b, e));
+    return e;
   }
+  function previewRack(b, e) { hideCard(); rackSel = e; e.classList.add('sel'); showCard(b); }
+  function rackOf(title, count, kids) { const row = h('div', { className: 'row' }, kids); return h('section', { className: 'rack' }, [h('header', {}, [h('b', { text: title }), h('span', { text: count })]), row, h('div', { className: 'plank' })]); }
+  function buildRacks(m) {
+    rackMode = true; bookIndex = []; hideCard();
+    const areas = mapAreas(m), wrap = h('div');
+    const next = []; let nBooks = 0;
+    areas.forEach((a) => { const top = rankReadNext(a.books); if (!top.length) return; const lab = h('span', { className: 'al', text: a.name }); lab.style.background = a.color; next.push(lab, ...top.map((b) => coverEl(b, a))); nBooks += top.length; });
+    wrap.append(h('h2', { className: 'area', text: 'Baca berikutnya' }), rackOf('Terbaru per area', nBooks + ' buku', next));
+    areas.forEach((a) => {
+      wrap.append(h('h2', { className: 'area', text: a.name }));
+      a.shelves.forEach((s) => {
+        const list = a.books.filter((b) => String(b.shelf || 'Lainnya') === s).sort(byNewest), covers = list.map((b) => coverEl(b, a));
+        wrap.append(rackOf(s, list.length + ' buku', covers));
+        list.forEach((b, i) => bookIndex.push({ b, el: covers[i], hay: norm([b.title, (b.tags || []).join(' '), b.summary].join(' ')) }));
+      });
+    });
+    listEl.replaceChildren(wrap); listEl.scrollTop = 0; matchSet = null; search.value = ''; renderResults();
+  }
+  function showRackChrome() {
+    inLib = true; listEl.hidden = false; searchBox.hidden = false; chips.hidden = true; backBtn.hidden = true; prevB.hidden = nextB.hidden = true; titleEl.textContent = 'Perpustakaan';
+    ui.classList.add('racks'); ui.classList.remove('shelfmode'); ui.hidden = false; document.body.classList.add('in-lib'); canvas.style.visibility = 'hidden'; ctx.setAlt(() => {}); ctx.setPlayerVisible(false); applyView();
+  }
+  function showRacks(m) { buildRacks(m); showRackChrome(); } // no WebGL: same racks on any screen size
 
   function openInterior() {
-    inLib = true; listEl.hidden = true; searchBox.hidden = false; canvas.style.visibility = ''; chips.hidden = false; backBtn.hidden = true; titleEl.textContent = 'Perpustakaan';
+    if (rackMode) { showRackChrome(); return; }
+    ui.classList.remove('racks'); inLib = true; listEl.hidden = true; searchBox.hidden = false; canvas.style.visibility = ''; chips.hidden = false; backBtn.hidden = true; titleEl.textContent = 'Perpustakaan';
     document.body.classList.add('in-lib'); ui.hidden = false; ctx.setAlt(render); resize(); canvas.focus({ preventScroll: true });
     applyView();
   }
   // debug: ?shot=library&view=shelf|preview|reader|search&g=0&q=...
   function applyView() {
     const v = params.get('view'); if (!v) return;
+    if (rackMode) {
+      const e = bookIndex.find((x) => x.b.verdict === 'Stale') || bookIndex[0];
+      if (v === 'scrolled') { e.el.scrollIntoView({ block: 'center', inline: 'center' }); return; }
+      if (v === 'search') { search.value = params.get('q') || 'vicca'; renderResults(); resList.hidden = false; return; }
+      e.el.scrollIntoView({ block: 'center', inline: 'center' }); previewRack(e.b, e.el); if (v === 'reader') openRead(); return;
+    }
     const g = aisles[Math.min(aisles.length - 1, +(params.get('g') || 0))];
+    if (v === 'note') { const e = bookIndex.find((x) => x.b.verdict === 'Stale'); if (e) goToBook(e.b); return; }
     if (v === 'corridor') { W.z = 3.6; return; }
     if (v === 'aisle') { W.x = g.stop[0]; W.z = g.stop[1]; W.yaw = PI; return; }
     if (v === 'character') { W.x = 0; W.z = 3.6; W.yaw = 0.55; charCam = true; return; }
@@ -617,7 +678,7 @@ export default function create(ctx) {
   async function exitLibrary() {
     if (!inLib || busy) return; busy = true;
     await fadeTo(1, reduce() ? 250 : 450);
-    closeRead(); hideCard(); if (mode === 'shelf') exitShelf(); inLib = false; ui.hidden = true; listEl.hidden = true; canvas.style.visibility = ''; ctx.setAlt(null); document.body.classList.remove('in-lib');
+    closeRead(); hideCard(); if (mode === 'shelf') exitShelf(); inLib = false; ui.hidden = true; ui.classList.remove('racks'); listEl.hidden = true; canvas.style.visibility = ''; ctx.setAlt(null); document.body.classList.remove('in-lib');
     await comeOut(ctx.spots.library);
   }
   exitBtn.addEventListener('click', exitLibrary);
