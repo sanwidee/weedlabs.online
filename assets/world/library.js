@@ -244,6 +244,16 @@ export default function create(ctx) {
 .vd-stale{background:#e5322d;color:#fff;font-size:11px;padding:4px 7px;box-shadow:0 0 0 2px #fff,0 2px 8px rgba(0,0,0,.5)}
 #wl-card .vd{display:inline-block;margin:0 0 8px;font-size:12px;padding:5px 9px}
 #wl-card .vd-stale{font-size:14px;padding:6px 11px}
+#wl-panel{position:fixed;z-index:36;top:64px;right:2%;bottom:16px;display:flex;flex-direction:column;background:#fbf3e1;color:var(--wl-dark);border-radius:14px;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,.5)}
+#wl-panel header{padding:10px 10px 10px 14px;border-bottom:1px solid rgba(42,25,13,.15)}
+#wl-panel .r1,#wl-panel .r2{display:flex;gap:8px;align-items:center}#wl-panel .r2{margin-top:8px;flex-wrap:wrap}
+#wl-panel b{flex:1;min-width:0;font:800 15px/1.25 var(--font-sans);letter-spacing:-.01em;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#wl-panel time{font:500 12px var(--font-mono);color:#8a5a2b}
+#wl-panel .wl-btn{background:#2a190d;color:#f6e9cf;min-height:36px;padding:9px 12px}#wl-panel .wl-btn.lnk{margin-left:auto;background:#f0dfb8;color:#2a190d}
+#wl-panel iframe{flex:1;width:100%;border:0;background:#fff}
+#wl-hov{position:fixed;z-index:34;left:0;top:0;max-width:280px;display:flex;flex-direction:column;align-items:flex-start;gap:6px;background:rgba(34,20,10,.96);border:1px solid rgba(246,227,184,.4);border-radius:10px;padding:8px 10px;font:700 13px/1.3 var(--font-sans);color:#f6e9cf;box-shadow:0 8px 24px rgba(0,0,0,.45)}
+#wl-hov a{font:700 12px var(--font-sans);color:#e0a84a;text-decoration:underline;padding:2px 0}
+#wl-hov .vd{font-size:11px;padding:3px 6px}
 @media (max-width:720px){.wl-btn{min-height:44px}#wl-card .x{width:44px;min-height:44px}}
 `;
   const st2 = document.createElement('style'); st2.textContent = CSS2; document.head.append(st2);
@@ -270,14 +280,18 @@ export default function create(ctx) {
   const rTitle = h('b'), rClose = h('button', { type: 'button', className: 'wl-btn', text: 'Tutup' }), rFrame = h('iframe', { title: 'Isi dokumen' }); rFrame.setAttribute('sandbox', FRAME_SANDBOX);
   const readEl = h('div', { id: 'wl-read', className: 'wl-ui', hidden: true }, [h('div', { className: 'sheet', role: 'dialog' }, [h('header', {}, [rTitle, rClose]), rFrame])]);
   readEl.firstChild.setAttribute('aria-modal', 'true'); readEl.firstChild.setAttribute('aria-label', 'Pembaca dokumen'); document.body.append(readEl);
+  const pVd = h('span', { className: 'vd', hidden: true }), pTitle = h('b'), pDate = h('time'), pClose = h('button', { type: 'button', className: 'wl-btn', text: 'Tutup' }), pLink = h('a', { className: 'wl-btn lnk', text: 'Buka di tab baru', target: '_blank', rel: 'noopener' }), pFrame = h('iframe', { title: 'Isi dokumen' }); pFrame.setAttribute('sandbox', FRAME_SANDBOX);
+  const panelEl = h('aside', { id: 'wl-panel', className: 'wl-ui', hidden: true }, [h('header', {}, [h('div', { className: 'r1' }, [pTitle, pClose]), h('div', { className: 'r2' }, [pVd, pDate, pLink])]), pFrame]); panelEl.setAttribute('aria-label', 'Artikel'); document.body.append(panelEl);
+  const hVd = h('span', { className: 'vd', hidden: true }), hTitle = h('span'), hLink = h('a', { text: 'Buka di tab baru', target: '_blank', rel: 'noopener' });
+  const hov = h('div', { id: 'wl-hov', className: 'wl-ui', hidden: true }, [hVd, hTitle, hLink]); document.body.append(hov);
   const listEl = h('div', { id: 'wl-list', hidden: true }); document.body.append(listEl);
 
   // ---------- state ----------
   let scene = null, cam = null, aisles = [], pickShelf = [], pickBooks = [], tableGrp = null, boxes = [], room = { zBack: -18 }, stops = [], bookIndex = [];
-  let player, legL, legR, armL, armR, rackMode = false, rackSel = null;
+  let player, legL, legR, armL, armR, rackMode = false, rackSel = null, viewShift = 0, hovMesh = null, hovTimer = 0, hovOver = false;
   const W = { x: 0, z: 10.2, yaw: PI }; let walkPhase = 0, moveAmt = 0, path = [], mode = 'walk', shelf = null, pan = 0, panTo = 0, sel = null, curBook = null, snap = true, activeStop = null, matchSet = null;
   const camPos = new THREE.Vector3(), camLook = new THREE.Vector3(), tp = new THREE.Vector3(), tl = new THREE.Vector3();
-  const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+  const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), v3h = new THREE.Vector3();
   const keys = new Set(); let joy = null, gest = null, charCam = false;
   const portrait = () => innerWidth / innerHeight < 1;
 
@@ -378,7 +392,7 @@ export default function create(ctx) {
       [-1, 1].forEach((k) => own.push(box(0.1, H, GD, wm, k * (GL / 2 - 0.05), H / 2, 0, grp)));
       for (let r = 0; r <= R; r++) own.push(box(GL - 0.1, 0.06, GD, wm, 0, 0.1 + r * RP, 0, grp));
       own.push(box(GL + 0.2, 0.14, GD + 0.1, wm, 0, H + 0.07, 0, grp));
-      const rug = new THREE.Mesh(new THREE.PlaneGeometry(GL, 2.8), lam(a.color)); // rug stays opaque rug.rotation.x = -PI / 2; rug.position.set(cx, 0.012, gz + GD / 2 + 1.5); scene.add(rug);
+      const rug = new THREE.Mesh(new THREE.PlaneGeometry(GL, 2.8), lam(a.color)); rug.rotation.x = -PI / 2; rug.position.set(cx, 0.012, gz + GD / 2 + 1.5); scene.add(rug); // rug stays opaque
       const band = plate(s, a.color, 3.6, 0.62, 0.34); band.position.set(0, H + 0.5, GD / 2 + 0.02); grp.add(band);
       const bl = blade(s, a.color, 0.62, 3.6); g.mats.push(band.material, bl.material); bl.position.set(a.side * (COR - 0.45), 2.7, gz + GD / 2 + 0.05); scene.add(bl);
       const rows = [1, 2, 3, 0, ...Array.from({ length: Math.max(0, R - 4) }, (_, k) => k + 4)], perR = rows.map(() => []);
@@ -450,6 +464,30 @@ export default function create(ctx) {
     cTags.replaceChildren(...(b.tags || []).map((t) => h('span', { text: String(t) }))); cSum.textContent = String(b.summary || ''); cardEl.hidden = false; 
   }
   function hideCard() { cardEl.hidden = true; curBook = null; setSel(null); if (rackSel) { rackSel.classList.remove('sel'); rackSel = null; } }
+  // ---------- desktop: article panel docked right + hover label ----------
+  const panelW = () => Math.max(420, Math.min(680, Math.round(innerWidth * 0.34)));
+  function openPanel(b) {
+    pTitle.textContent = String(b.title || ''); pDate.textContent = fmtDate(b.date); pDate.dateTime = String(b.date || '');
+    const v = String(b.verdict || ''); pVd.hidden = !v; pVd.textContent = v; pVd.className = 'vd' + (v ? ' vd-' + v.toLowerCase().split(' ')[0] : '');
+    pLink.href = bookUrl(b); panelEl.style.width = panelW() + 'px'; chips.style.right = panelW() + Math.round(innerWidth * 0.03) + 'px';
+    pFrame.onload = () => { try { pFrame.contentWindow.addEventListener('keydown', (e) => { if (e.key === 'Escape') closePanel(); }); } catch (err) { /* cross-origin */ } };
+    pFrame.src = bookUrl(b); panelEl.hidden = false; hideHover(); hideCard();
+  }
+  function closePanel() { if (panelEl.hidden) return; panelEl.hidden = true; pFrame.onload = null; pFrame.src = 'about:blank'; chips.style.right = ''; setSel(null); }
+  pClose.addEventListener('click', closePanel);
+  function openPanelFor(o) { setSel(o); openPanel(o.userData.book); }
+  function hideHover() { clearTimeout(hovTimer); hov.hidden = true; hovMesh = null; hovOver = false; canvas.style.cursor = ''; }
+  function showHover(o) {
+    clearTimeout(hovTimer); canvas.style.cursor = 'pointer';
+    if (hovMesh !== o) { hovMesh = o; const b = o.userData.book, v = String(b.verdict || ''); hTitle.textContent = String(b.title || ''); hVd.hidden = !v; hVd.textContent = v; hVd.className = 'vd' + (v ? ' vd-' + v.toLowerCase().split(' ')[0] : ''); hLink.href = bookUrl(b); }
+    hov.hidden = false;
+  }
+  function hideHoverSoon() { canvas.style.cursor = ''; if (hovOver || !hovMesh) return; clearTimeout(hovTimer); hovTimer = setTimeout(() => { if (!hovOver) hideHover(); }, 300); } // 300 ms so the pointer can reach the label
+  hov.addEventListener('pointerenter', () => { hovOver = true; clearTimeout(hovTimer); }); hov.addEventListener('pointerleave', () => { hovOver = false; hideHoverSoon(); });
+  function pickBook(e) {
+    ndc.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); ray.setFromCamera(ndc, cam);
+    return ray.intersectObjects(pickBooks, false).find((x) => x.object.visible && (mode === 'walk' ? !(x.object.userData.g && x.object.userData.g.fadeT < 0.5) : x.object.userData.g === shelf)) || null;
+  }
   function previewMesh(o) { setSel(o); showCard(o.userData.book); if (mode === 'shelf' && portrait()) { panTo = clampPan(o.position.x); updatePg(); } }
   cX.addEventListener('click', hideCard);
   let readOpener = null;
@@ -485,7 +523,7 @@ export default function create(ctx) {
     const e = bookIndex.find((x) => x.b === b); if (!e) return;
     if (rackMode) { resList.hidden = true; e.el.scrollIntoView({ block: 'center', inline: 'center', behavior: reduce() ? 'auto' : 'smooth' }); previewRack(b, e.el); return; }
     resList.hidden = true; if (mode !== 'shelf' || shelf !== e.g) enterShelf(e.g);
-    pan = panTo = clampPan(e.mesh.position.x); previewMesh(e.mesh); updatePg();
+    pan = panTo = clampPan(e.mesh.position.x); openPanelFor(e.mesh); updatePg();
   }
 
   // ---------- search ----------
@@ -519,7 +557,7 @@ export default function create(ctx) {
   const KEYMAP = { ArrowUp: 'u', w: 'u', W: 'u', ArrowDown: 'd', s: 'd', S: 'd', ArrowLeft: 'l', a: 'l', A: 'l', ArrowRight: 'r', d: 'r', D: 'r' };
   addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
-      if (!readEl.hidden) { closeRead(); e.preventDefault(); } else if (inLib && !cardEl.hidden) hideCard(); else if (inLib && mode === 'shelf') exitShelf();
+      if (!panelEl.hidden) { closePanel(); e.preventDefault(); } else if (!readEl.hidden) { closeRead(); e.preventDefault(); } else if (inLib && !cardEl.hidden) hideCard(); else if (inLib && mode === 'shelf') exitShelf();
       else if (sign && !sign.hidden) sign.hidden = true; else if (frameSpot) closeFrame();
       return;
     }
@@ -539,9 +577,10 @@ export default function create(ctx) {
     resList.hidden = true; if (document.activeElement === search) search.blur();
   });
   canvas.addEventListener('pointermove', (e) => {
+    if (e.pointerType === 'mouse' && inLib && scene && readEl.hidden && !(gest && gest.drag)) { const hit = pickBook(e); if (hit) showHover(hit.object); else hideHoverSoon(); }
     if (!gest || e.pointerId !== gest.id) return;
     let dx = e.clientX - gest.ox, dy = e.clientY - gest.oy;
-    if (!gest.drag) { if (Math.hypot(dx, dy) < 8) return; gest.drag = true; if (mode === 'walk') { charCam = false; path = []; markStop(null); joyEl.style.transform = `translate(${gest.ox}px,${gest.oy}px)`; joyEl.hidden = false; } }
+    if (!gest.drag) { if (Math.hypot(dx, dy) < 8) return; gest.drag = true; hideHover(); if (mode === 'walk') { charCam = false; path = []; markStop(null); joyEl.style.transform = `translate(${gest.ox}px,${gest.oy}px)`; joyEl.hidden = false; } }
     if (mode === 'shelf') { const mpp = shelfView().visW / innerWidth; pan = panTo = clampPan(panTo - (e.clientX - gest.lx) * mpp); gest.lx = e.clientX; updatePg(); return; }
     const r = Math.hypot(dx, dy); if (r > JR) { dx *= JR / r; dy *= JR / r; }
     joy = { x: dx / JR, y: dy / JR }; joyEl.firstChild.style.transform = `translate(${dx}px,${dy}px)`;
@@ -552,10 +591,10 @@ export default function create(ctx) {
     if (!tap || !scene) return;
     ndc.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); ray.setFromCamera(ndc, cam);
     const hit = ray.intersectObjects(mode === 'walk' ? [...pickBooks, ...pickShelf] : pickBooks, false).find((x) => x.object.visible && (mode === 'walk' ? !(x.object.userData.g && x.object.userData.g.fadeT < 0.5) : x.object.userData.g === shelf)); // a faded shelf never swallows a tap
-    if (mode === 'shelf') { if (hit) previewMesh(hit.object); else hideCard(); return; }
     if (!hit) return;
-    if (hit.object.userData.table) previewMesh(hit.object); else enterShelf(hit.object.userData.g);
+    if (hit.object.userData.book) openPanelFor(hit.object); else if (mode === 'walk') enterShelf(hit.object.userData.g); // a click on a book goes straight to the article; on the shelf frame it opens the close-up
   };
+  canvas.addEventListener('pointerleave', () => hideHoverSoon());
   canvas.addEventListener('pointerup', endGest); canvas.addEventListener('pointercancel', endGest);
 
   function resize() { if (!cam) return; const asp = innerWidth / innerHeight; cam.aspect = asp; cam.fov = asp < 1 ? 66 : 50; cam.updateProjectionMatrix(); if (shelf) { pan = panTo = clampPan(panTo); updatePg(); } }
@@ -614,6 +653,13 @@ export default function create(ctx) {
     if (snap) { camPos.copy(tp); camLook.copy(tl); snap = false; } else { const k = reduce() ? 1 : 1 - Math.exp(-dt * (mode === 'walk' ? 9 : 6)); camPos.lerp(tp, k); camLook.lerp(tl, k); }
     cam.position.copy(camPos); cam.lookAt(camLook);
     fadeBlockers(first, dt);
+    const want = panelEl.hidden ? 0 : (panelW() + innerWidth * 0.02) / 2; // keep the character and his shelf in the free area left of the panel
+    viewShift += (want - viewShift) * (first || reduce() ? 1 : Math.min(1, dt * 10));
+    if (Math.abs(viewShift) > 0.5) cam.setViewOffset(innerWidth, innerHeight, viewShift, 0, innerWidth, innerHeight); else if (cam.view) cam.clearViewOffset();
+    if (hovMesh && !hov.hidden) {
+      hovMesh.getWorldPosition(v3h); v3h.y += (COVER.h * hovMesh.scale.y) / 2; v3h.project(cam);
+      if (v3h.z > 1) hideHover(); else { const w = hov.offsetWidth, hh = hov.offsetHeight, x = Math.max(8, Math.min(innerWidth - 8 - w, (v3h.x * 0.5 + 0.5) * innerWidth - w / 2)), y = Math.max(70, (-v3h.y * 0.5 + 0.5) * innerHeight + 4 - hh); hov.style.transform = `translate(${x}px, ${y}px)`; }
+    }
     renderer.render(scene, cam);
   }
 
@@ -673,12 +719,12 @@ export default function create(ctx) {
     if (v === 'end') { W.x = 0; W.z = room.zBack + 1.6; W.yaw = 0; return; }
     if (v === 'search') { search.value = params.get('q') || 'vicca'; renderResults(); resList.hidden = false; return; }
     enterShelf(g); if (v === 'shelf' && portrait()) { pan = panTo = clampPan(-3); updatePg(); }
-    if (v === 'preview' || v === 'reader') { previewMesh(g.meshes[1]); if (v === 'reader') openRead(); }
+    if (v === 'preview' || v === 'reader') { openPanelFor(g.meshes[1]); }
   }
   async function exitLibrary() {
     if (!inLib || busy) return; busy = true;
     await fadeTo(1, reduce() ? 250 : 450);
-    closeRead(); hideCard(); if (mode === 'shelf') exitShelf(); inLib = false; ui.hidden = true; ui.classList.remove('racks'); listEl.hidden = true; canvas.style.visibility = ''; ctx.setAlt(null); document.body.classList.remove('in-lib');
+    closeRead(); closePanel(); hideHover(); hideCard(); if (mode === 'shelf') exitShelf(); inLib = false; ui.hidden = true; ui.classList.remove('racks'); listEl.hidden = true; canvas.style.visibility = ''; ctx.setAlt(null); document.body.classList.remove('in-lib');
     await comeOut(ctx.spots.library);
   }
   exitBtn.addEventListener('click', exitLibrary);
