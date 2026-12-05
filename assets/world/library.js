@@ -261,7 +261,7 @@ export default function create(ctx) {
   const W = { x: 0, z: 10.2, yaw: PI }; let walkPhase = 0, moveAmt = 0, path = [], mode = 'walk', shelf = null, pan = 0, panTo = 0, sel = null, curBook = null, snap = true, activeStop = null, matchSet = null;
   const camPos = new THREE.Vector3(), camLook = new THREE.Vector3(), tp = new THREE.Vector3(), tl = new THREE.Vector3();
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
-  const keys = new Set(); let joy = null, gest = null;
+  const keys = new Set(); let joy = null, gest = null, charCam = false;
   const portrait = () => innerWidth / innerHeight < 1;
 
   function disposeScene() {
@@ -331,10 +331,11 @@ export default function create(ctx) {
     const runner = new THREE.Mesh(new THREE.PlaneGeometry(2.6, RD - 2), lam('#6e2c22')); runner.rotation.x = -PI / 2; runner.position.set(0, 0.01, cz - 1); scene.add(runner);
     // low warm light: pendant lamps along the corridor (a few carry real lights)
     for (let z = 6, k = 0; z > room.zBack + 1.5; z -= 4.2, k++) {
-      const shade = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.5, 0.4, 14, 1, true), new THREE.MeshBasicMaterial({ color: '#2a1a0c', side: THREE.DoubleSide })); shade.position.set(0, 4.7, z);
-      const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.2, 10, 8), new THREE.MeshBasicMaterial({ color: '#ffd68a' })); bulb.position.set(0, 4.45, z);
-      const cord = box(0.03, WH - 4.9, 0.03, darkM, 0, (WH + 4.9) / 2, z, scene); scene.add(shade, bulb);
-      if (k % 2 === 0) { const l = new THREE.PointLight(0xffb55a, 14, 13); l.position.set(0, 4.2, z); scene.add(l); }
+      const lx = k % 2 ? 1.0 : -1.0; // off the camera's lane so a shade never sits in front of the lens
+      const shade = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.5, 0.4, 14, 1, true), new THREE.MeshBasicMaterial({ color: '#2a1a0c', side: THREE.DoubleSide })); shade.position.set(lx, 5.9, z);
+      const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.2, 10, 8), new THREE.MeshBasicMaterial({ color: '#ffd68a' })); bulb.position.set(lx, 5.65, z);
+      const cord = box(0.03, WH - 6.1, 0.03, darkM, lx, (WH + 6.1) / 2, z, scene); scene.add(shade, bulb);
+      if (k % 2 === 0) { const l = new THREE.PointLight(0xffb55a, 14, 13); l.position.set(lx, 4.2, z); scene.add(l); }
     }
     [-1, 1].forEach((sd2) => { const l = new THREE.PointLight(0xffb55a, 9, 11); l.position.set(sd2 * 5.3, 4, 2); scene.add(l); });
 
@@ -347,14 +348,14 @@ export default function create(ctx) {
       const grp = new THREE.Group(); grp.position.set(cx, 0, gz); scene.add(grp);
       const g = { name: s, area: a, list, grp, cx, z: gz, L: GL, H, side: a.side, meshes: [], stop: [a.side * 4.4, gz + GD / 2 + 1.1] };
       aisles.push(g);
-      const own = [];
-      own.push(box(GL, H, 0.08, darkM, 0, H / 2, -0.31, grp));
-      [-1, 1].forEach((k) => own.push(box(0.1, H, GD, woodM, k * (GL / 2 - 0.05), H / 2, 0, grp)));
-      for (let r = 0; r <= R; r++) own.push(box(GL - 0.1, 0.06, GD, woodM, 0, 0.1 + r * RP, 0, grp));
-      own.push(box(GL + 0.2, 0.14, GD + 0.1, woodM, 0, H + 0.07, 0, grp));
-      const rug = new THREE.Mesh(new THREE.PlaneGeometry(GL, 2.8), lam(a.color)); rug.rotation.x = -PI / 2; rug.position.set(cx, 0.012, gz + GD / 2 + 1.5); scene.add(rug);
+      const own = [], wm = woodM.clone(), dm = darkM.clone(), pm = paperM.clone(); g.mats = [wm, dm, pm];
+      own.push(box(GL, H, 0.08, dm, 0, H / 2, -0.31, grp));
+      [-1, 1].forEach((k) => own.push(box(0.1, H, GD, wm, k * (GL / 2 - 0.05), H / 2, 0, grp)));
+      for (let r = 0; r <= R; r++) own.push(box(GL - 0.1, 0.06, GD, wm, 0, 0.1 + r * RP, 0, grp));
+      own.push(box(GL + 0.2, 0.14, GD + 0.1, wm, 0, H + 0.07, 0, grp));
+      const rug = new THREE.Mesh(new THREE.PlaneGeometry(GL, 2.8), lam(a.color)); // rug stays opaque rug.rotation.x = -PI / 2; rug.position.set(cx, 0.012, gz + GD / 2 + 1.5); scene.add(rug);
       const band = plate(s, a.color, 3.6, 0.62, 0.34); band.position.set(0, H + 0.5, GD / 2 + 0.02); grp.add(band);
-      const bl = blade(s, a.color, 0.62, 3.6); bl.position.set(a.side * (COR - 0.45), 2.7, gz + GD / 2 + 0.05); scene.add(bl);
+      const bl = blade(s, a.color, 0.62, 3.6); g.mats.push(band.material, bl.material); bl.position.set(a.side * (COR - 0.45), 2.7, gz + GD / 2 + 0.05); scene.add(bl);
       const rows = [1, 2, 3, 0, ...Array.from({ length: Math.max(0, R - 4) }, (_, k) => k + 4)], perR = rows.map(() => []);
       list.forEach((b, k) => perR[Math.floor(k / perRow)].push(b));
       const decor = [];
@@ -363,7 +364,8 @@ export default function create(ctx) {
         let x = 0, k = 0;
         while (x < inner) {
           if (k < real.length && x >= anchors[k] - 0.41) {
-            const o = new THREE.Mesh(new THREE.BoxGeometry(COVER.w, COVER.h, COVER.d), [paperM, paperM, paperM, paperM, new THREE.MeshBasicMaterial({ map: coverTex(real[k]) }), paperM]);
+            const cm = new THREE.MeshBasicMaterial({ map: coverTex(real[k]) }); g.mats.push(cm);
+            const o = new THREE.Mesh(new THREE.BoxGeometry(COVER.w, COVER.h, COVER.d), [pm, pm, pm, pm, cm, pm]);
             o.userData.book = real[k]; o.userData.g = g; o.position.set(-inner / 2 + x + 0.41, by + COVER.h / 2, 0.28); grp.add(o); pickBooks.push(o); g.meshes.push(o); x += 0.82; k++;
           } else { const w = 0.07 + rnd() * 0.1, hh = 0.6 + rnd() * 0.38; if (x + w > inner) break; decor.push([-inner / 2 + x + w / 2, by + hh / 2, w, hh, SPINES[Math.floor(rnd() * SPINES.length)]]); x += w + 0.01; }
         }
@@ -371,7 +373,7 @@ export default function create(ctx) {
       const inst = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial({ color: '#ffffff' }), decor.length);
       const mx = new THREE.Matrix4(), col = new THREE.Color();
       decor.forEach(([x, y, w, hh, c], k) => { mx.compose(new THREE.Vector3(x, y, 0.07), new THREE.Quaternion(), new THREE.Vector3(w, hh, 0.5)); inst.setMatrixAt(k, mx); inst.setColorAt(k, col.set(c)); });
-      grp.add(inst); own.push(inst);
+      grp.add(inst); own.push(inst); g.mats.push(inst.material); g.fade = 1; g.fadeT = 1; g.box = [cx - GL / 2 - 0.4, cx + GL / 2 + 0.4, gz - GD / 2 - 0.4, gz + GD / 2 + 0.4]; g.sign = bl;
       own.forEach((o) => { o.userData.g = g; pickShelf.push(o); });
       boxes.push([cx - GL / 2 - 0.35, cx + GL / 2 + 0.35, gz - GD / 2 - 0.35, gz + GD / 2 + 0.35]);
       g.meshes.forEach((o) => bookIndex.push({ b: o.userData.book, g, mesh: o, hay: norm([o.userData.book.title, (o.userData.book.tags || []).join(' '), o.userData.book.summary].join(' ')) }));
@@ -395,19 +397,9 @@ export default function create(ctx) {
     const rn = plate('Baca berikutnya', '#3a2412', 2.8, 0.42, 0.26, '#f3d78c'); rn.position.set(0, TW.y + 1.85, -0.55); tg.add(rn);
     boxes.push([TW.x - TW.w / 2 - 0.35, TW.x + TW.w / 2 + 0.35, TW.z - TW.d / 2 - 0.35, TW.z + TW.d / 2 + 0.35]);
 
-    // character: same blocky build as game.js
-    const px = (x, i, j, c) => { x.fillStyle = c; x.fillRect(i, j, 1, 1); };
-    const mini = (w, hh, draw) => { const c = cv(w, hh), x = c.getContext('2d'); draw(x); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; return new THREE.MeshLambertMaterial({ map: t }); };
-    const flat = (hex) => mini(1, 1, (x) => { x.fillStyle = hex; x.fillRect(0, 0, 1, 1); });
-    const skin = '#e0ac7e', hair = '#3b2a1d', shirt = '#0d9373';
-    const face = mini(8, 8, (x) => { x.fillStyle = skin; x.fillRect(0, 0, 8, 8); x.fillStyle = hair; x.fillRect(0, 0, 8, 2); px(x, 0, 2, hair); px(x, 7, 2, hair); px(x, 1, 4, '#fff'); px(x, 2, 4, '#283250'); px(x, 5, 4, '#283250'); px(x, 6, 4, '#fff'); px(x, 3, 6, '#aa6e50'); px(x, 4, 6, '#aa6e50'); });
-    player = new THREE.Group();
-    const part = (w, hh, d, mats, parent, x, y, z) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, hh, d), mats); o.position.set(x, y, z); parent.add(o); return o; };
-    part(0.5, 0.5, 0.5, [flat(skin), flat(skin), flat(hair), flat(skin), face, flat(hair)], player, 0, 1.75, 0);
-    part(0.5, 0.75, 0.25, flat(shirt), player, 0, 1.125, 0);
-    const limb = (hex, x, y) => { const p = new THREE.Group(); p.position.set(x, y, 0); player.add(p); part(0.25, 0.75, 0.25, flat(hex), p, 0, -0.375, 0); return p; };
-    armL = limb(shirt, -0.375, 1.5); armR = limb(shirt, 0.375, 1.5); legL = limb('#1f3a5a', -0.125, 0.75); legR = limb('#1f3a5a', 0.125, 0.75);
-    player.scale.setScalar(0.92); scene.add(player);
+    // character: the weedlabs "San" voxel mascot (proportions, palette, hair, face and outfit from mascot.html), as a few low-part boxes
+    ({ player, armL, armR, legL, legR } = buildMascot(THREE, cv));
+    scene.add(player);
     W.x = 0; W.z = 10.2; W.yaw = PI; moveAmt = 0;
 
     // area shortcuts
@@ -449,8 +441,8 @@ export default function create(ctx) {
 
   // ---------- shelf close-up ----------
   function enterShelf(g) {
-    mode = 'shelf'; shelf = g; pan = panTo = 0; path = []; hideCard(); player.visible = false; tableGrp.visible = false; chips.hidden = true; backBtn.hidden = false; titleEl.textContent = g.name;
-    aisles.forEach((o) => { o.grp.visible = !(o.side === g.side && o.z > g.z); }); updatePg();
+    mode = 'shelf'; shelf = g; pan = panTo = 0; path = []; hideCard(); charCam = false; player.visible = false; tableGrp.visible = false; chips.hidden = true; backBtn.hidden = false; titleEl.textContent = g.name;
+    aisles.forEach((o) => { o.grp.visible = !(o.side === g.side && o.z > g.z); }); updatePg(); if (g.meshes[0]) { pan = panTo = clampPan(g.meshes[0].position.x); updatePg(); } // open on the newest book
   }
   function exitShelf() {
     hideCard(); mode = 'walk'; shelf = null; player.visible = true; tableGrp.visible = true; chips.hidden = false; backBtn.hidden = true; titleEl.textContent = 'Perpustakaan'; prevB.hidden = nextB.hidden = true; updatePg();
@@ -504,12 +496,13 @@ export default function create(ctx) {
       else if (sign && !sign.hidden) sign.hidden = true; else if (frameSpot) closeFrame();
       return;
     }
+    if (e.key === 'Shift') keys.add('run');
     if (!inLib || !readEl.hidden || e.target === search || (e.target.closest && e.target.closest('button,input'))) return;
     const k = KEYMAP[e.key]; if (!k || e.metaKey || e.ctrlKey) return; e.preventDefault();
     if (mode === 'shelf') { if (k === 'l') page(-1); else if (k === 'r') page(1); return; }
-    keys.add(k); path = []; markStop(null);
+    keys.add(k); path = []; markStop(null); charCam = false;
   });
-  addEventListener('keyup', (e) => keys.delete(KEYMAP[e.key]));
+  addEventListener('keyup', (e) => { keys.delete(KEYMAP[e.key]); if (e.key === 'Shift') keys.delete('run'); });
   addEventListener('blur', () => keys.clear());
   const JR = 48;
   canvas.addEventListener('pointerdown', (e) => {
@@ -521,7 +514,7 @@ export default function create(ctx) {
   canvas.addEventListener('pointermove', (e) => {
     if (!gest || e.pointerId !== gest.id) return;
     let dx = e.clientX - gest.ox, dy = e.clientY - gest.oy;
-    if (!gest.drag) { if (Math.hypot(dx, dy) < 8) return; gest.drag = true; if (mode === 'walk') { path = []; markStop(null); joyEl.style.transform = `translate(${gest.ox}px,${gest.oy}px)`; joyEl.hidden = false; } }
+    if (!gest.drag) { if (Math.hypot(dx, dy) < 8) return; gest.drag = true; if (mode === 'walk') { charCam = false; path = []; markStop(null); joyEl.style.transform = `translate(${gest.ox}px,${gest.oy}px)`; joyEl.hidden = false; } }
     if (mode === 'shelf') { const mpp = shelfView().visW / innerWidth; pan = panTo = clampPan(panTo - (e.clientX - gest.lx) * mpp); gest.lx = e.clientX; updatePg(); return; }
     const r = Math.hypot(dx, dy); if (r > JR) { dx *= JR / r; dy *= JR / r; }
     joy = { x: dx / JR, y: dy / JR }; joyEl.firstChild.style.transform = `translate(${dx}px,${dy}px)`;
@@ -531,7 +524,7 @@ export default function create(ctx) {
     const tap = !gest.drag && e.type === 'pointerup' && e.timeStamp - gest.t < 500; gest = null; joy = null; joyEl.hidden = true;
     if (!tap || !scene) return;
     ndc.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); ray.setFromCamera(ndc, cam);
-    const hit = ray.intersectObjects(mode === 'walk' ? [...pickBooks, ...pickShelf] : pickBooks, false).find((x) => x.object.visible && (mode === 'walk' || x.object.userData.g === shelf));
+    const hit = ray.intersectObjects(mode === 'walk' ? [...pickBooks, ...pickShelf] : pickBooks, false).find((x) => x.object.visible && (mode === 'walk' ? !(x.object.userData.g && x.object.userData.g.fadeT < 0.5) : x.object.userData.g === shelf)); // a faded shelf never swallows a tap
     if (mode === 'shelf') { if (hit) previewMesh(hit.object); else hideCard(); return; }
     if (!hit) return;
     if (hit.object.userData.table) previewMesh(hit.object); else enterShelf(hit.object.userData.g);
@@ -541,37 +534,59 @@ export default function create(ctx) {
   function resize() { if (!cam) return; const asp = innerWidth / innerHeight; cam.aspect = asp; cam.fov = asp < 1 ? 66 : 50; cam.updateProjectionMatrix(); if (shelf) { pan = panTo = clampPan(panTo); updatePg(); } }
   addEventListener('resize', resize);
 
+  // shelves that sit between the camera and the character fade to mostly see-through (and stop taking taps)
+  function segHitsBox(ax, az, bx, bz, b) {
+    let t0 = 0, t1 = 1; const dx = bx - ax, dz = bz - az;
+    for (const [p, q, lo, hi] of [[dx, ax, b[0], b[1]], [dz, az, b[2], b[3]]]) {
+      if (Math.abs(p) < 1e-6) { if (q < lo || q > hi) return false; continue; }
+      let u = (lo - q) / p, v = (hi - q) / p; if (u > v) [u, v] = [v, u]; t0 = Math.max(t0, u); t1 = Math.min(t1, v); if (t0 > t1) return false;
+    }
+    return true;
+  }
+  function fadeBlockers(first, dt) {
+    const walking = mode === 'walk';
+    aisles.forEach((g) => {
+      g.fadeT = walking && segHitsBox(camPos.x, camPos.z, W.x, W.z, g.box) ? 0.12 : 1;
+      const f = first || reduce() ? g.fadeT : g.fade + (g.fadeT - g.fade) * Math.min(1, dt * 10);
+      if (Math.abs(f - g.fade) < 0.002 && !first) return; g.fade = f;
+      const t = f < 0.99; g.mats.forEach((m) => { if (m.transparent !== t) { m.transparent = t; m.needsUpdate = true; } m.opacity = f; m.depthWrite = !t; });
+    });
+  }
+
   // ---------- frame ----------
   function render(dt, now) {
     if (!scene) return;
     let ix = 0, iz = 0;
     if (mode === 'walk' && readEl.hidden) { if (keys.has('u')) iz -= 1; if (keys.has('d')) iz += 1; if (keys.has('l')) ix -= 1; if (keys.has('r')) ix += 1; if (joy) { ix += joy.x; iz += joy.y; } }
     let mag = Math.hypot(ix, iz); if (mag < 0.12) { ix = iz = 0; mag = 0; } else if (mag > 1) { ix /= mag; iz /= mag; mag = 1; }
-    let speed = 4.3 * mag;
+    const mdt = Math.min(dt, 0.04), run = keys.has('run') || (joy && mag > 0.92);
+    let speed = (run ? 13 : 8) * mag; // was 4.3: walk 8 (1.9x), Shift or full joystick runs at 13
     if (path.length && mode === 'walk') {
       const [tx, tz] = path[0], dx = tx - W.x, dz = tz - W.z, d = Math.hypot(dx, dz);
-      if (d < 0.15) path.shift(); else { ix = dx / d; iz = dz / d; mag = 1; speed = 7; W.x += ix * Math.min(d, speed * dt); W.z += iz * Math.min(d, speed * dt); }
+      if (d < 0.15) path.shift(); else { ix = dx / d; iz = dz / d; mag = 1; speed = 12; W.x += ix * Math.min(d, speed * mdt); W.z += iz * Math.min(d, speed * mdt); }
     } else if (mag > 0) {
-      const nx = W.x + (ix / mag) * speed * dt, nz = W.z + (iz / mag) * speed * dt;
+      const nx = W.x + (ix / mag) * speed * mdt, nz = W.z + (iz / mag) * speed * mdt;
       if (!hits(nx, W.z)) W.x = nx; if (!hits(W.x, nz)) W.z = nz;
     }
     if (mag > 0) { let d = Math.atan2(ix, iz) - W.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); W.yaw += d * Math.min(1, dt * 12); }
     moveAmt += ((mag > 0 ? 1 : 0) - moveAmt) * Math.min(1, dt * 10);
-    walkPhase += dt * (speed > 5 ? 13 : 9) * (mag > 0 ? 1 : 0);
+    walkPhase += dt * (speed > 10 ? 15 : speed > 5 ? 12 : 9) * (mag > 0 ? 1 : 0);
     const sw = Math.sin(walkPhase) * 0.75 * moveAmt;
     legL.rotation.x = sw; legR.rotation.x = -sw; armL.rotation.x = -sw * 0.9; armR.rotation.x = sw * 0.9;
     player.position.set(W.x, Math.abs(Math.sin(walkPhase)) * 0.06 * moveAmt, W.z); player.rotation.y = W.yaw;
 
     if (mode === 'walk') {
       const inAisle = Math.abs(W.x) > COR + 0.4; // inside an aisle the camera rises above the ceiling to see past the shelves
-      tl.set(W.x, 1.0, W.z - 1.5); tp.set(W.x, inAisle ? 9.4 : 5.4, Math.min(ZE_CAM, W.z + (inAisle ? 7 : portrait() ? 10 : 8.5)));
+      tl.set(W.x, 1.0, W.z - 1.5); if (charCam) { tl.set(W.x, 1.1, W.z); tp.set(W.x + 1.5, 1.9, W.z + 3.4); } else tp.set(W.x, inAisle ? 10.6 : 5.4, Math.min(ZE_CAM, W.z + (inAisle ? 6.2 : portrait() ? 10 : 8.5)));
     } else {
       const v = shelfView(); let ly = v.visH / 2 - 0.45; if (portrait() && !cardEl.hidden && sel) ly = sel.position.y - 0.19 * v.visH;
       pan += (panTo - pan) * (reduce() ? 1 : Math.min(1, dt * 8));
       tl.set(shelf.cx + pan, ly, shelf.z + GD / 2); tp.set(shelf.cx + pan, ly + 0.2, shelf.z + GD / 2 + v.dist);
     }
-    if (snap) { camPos.copy(tp); camLook.copy(tl); snap = false; } else { const k = reduce() ? 1 : 1 - Math.exp(-dt * 6); camPos.lerp(tp, k); camLook.lerp(tl, k); }
+    const first = snap;
+    if (snap) { camPos.copy(tp); camLook.copy(tl); snap = false; } else { const k = reduce() ? 1 : 1 - Math.exp(-dt * (mode === 'walk' ? 9 : 6)); camPos.lerp(tp, k); camLook.lerp(tl, k); }
     cam.position.copy(camPos); cam.lookAt(camLook);
+    fadeBlockers(first, dt);
     renderer.render(scene, cam);
   }
 
@@ -592,6 +607,9 @@ export default function create(ctx) {
     const v = params.get('view'); if (!v) return;
     const g = aisles[Math.min(aisles.length - 1, +(params.get('g') || 0))];
     if (v === 'corridor') { W.z = 3.6; return; }
+    if (v === 'aisle') { W.x = g.stop[0]; W.z = g.stop[1]; W.yaw = PI; return; }
+    if (v === 'character') { W.x = 0; W.z = 3.6; W.yaw = 0.55; charCam = true; return; }
+    if (v === 'end') { W.x = 0; W.z = room.zBack + 1.6; W.yaw = 0; return; }
     if (v === 'search') { search.value = params.get('q') || 'vicca'; renderResults(); resList.hidden = false; return; }
     enterShelf(g); if (v === 'shelf' && portrait()) { pan = panTo = clampPan(-3); updatePg(); }
     if (v === 'preview' || v === 'reader') { previewMesh(g.meshes[1]); if (v === 'reader') openRead(); }
@@ -605,4 +623,60 @@ export default function create(ctx) {
   exitBtn.addEventListener('click', exitLibrary);
 
   return { visit, enterLibrary, isCheckout, reset };
+}
+
+// ---------- the Weedlabs mascot, ported small (units = mascot units, 1 unit ~ 0.062 m; total height ~ 32.5 units) ----------
+function buildMascot(THREE, cv) {
+  const C = { skin: '#f0b98c', skinShade: '#d89c72', blush: '#e8806e', blushLo: '#eca287', hair: '#24242c', hairHi: '#3b3b48', sage: '#a9b18d', sageHi: '#b9c09f', sageDark: '#7d8764', cream: '#f3ecd6', trousers: '#1f1f27', shoe: '#18181e', toe: '#6d6d78', strap: '#23232b', buckle: '#8d8d99', pack: '#2c2c35', packPocket: '#383843', watch: '#2e2e36', glint: '#00c896', eye: '#1c1c24', mouth: '#7b403b' };
+  const shade = (hex, f) => '#' + [1, 3, 5].map((i) => Math.max(0, Math.min(255, Math.round(parseInt(hex.slice(i, i + 2), 16) * f))).toString(16).padStart(2, '0')).join('');
+  const lit = (t) => new THREE.MeshLambertMaterial({ map: t, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.4 }); // keeps the mascot bright under the warm room light
+  const nearest = (c, rep) => { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; if (rep) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rep[0], rep[1]); } return t; };
+  // small cubes with thin seams: every logical pixel is 2x2, its right column and bottom row are a touch darker
+  const pixelTex = (w, h, at) => { const c = cv(w * 2, h * 2), x = c.getContext('2d'); for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const col = at(i, j); x.fillStyle = col; x.fillRect(i * 2, j * 2, 2, 2); x.fillStyle = shade(col, 0.93); x.fillRect(i * 2 + 1, j * 2, 1, 2); x.fillRect(i * 2, j * 2 + 1, 2, 1); } return nearest(c); };
+  const cache = {};
+  const seam = (hex, rx, ry) => { const k = hex + rx.toFixed(1) + ry.toFixed(1); return cache[k] || (cache[k] = lit(nearest((() => { const c = cv(4, 4), x = c.getContext('2d'); x.fillStyle = hex; x.fillRect(0, 0, 4, 4); x.fillStyle = shade(hex, 0.92); x.fillRect(3, 0, 1, 4); x.fillRect(0, 3, 4, 1); return c; })(), [rx, ry]))); };
+  const CELL = 1.1;
+  const cubeMats = (w, h, d, hex) => [seam(hex, d / CELL, h / CELL), seam(hex, d / CELL, h / CELL), seam(hex, w / CELL, d / CELL), seam(hex, w / CELL, d / CELL), seam(hex, w / CELL, h / CELL), seam(hex, w / CELL, h / CELL)];
+  const part = (parent, w, h, d, hex, x, y, z) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), cubeMats(w, h, d, hex)); o.position.set(x, y, z); parent.add(o); return o; };
+  const glow = (parent, w, h, d, hex, x, y, z) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshBasicMaterial({ color: hex })); o.position.set(x, y, z); parent.add(o); return o; };
+
+  // head faces. Front 34 x 32 logical pixels (0.5 unit each): hair fringe, brows, big eyes with highlights, blush, nose, smile.
+  const HW = 34, HH = 32, ell = (i, j, cx, cy, rx, ry) => ((i - cx) / rx) ** 2 + ((j - cy) / ry) ** 2 <= 1;
+  const front = pixelTex(HW, HH, (i, j) => {
+    const fringe = j < 7 + (i < 9 ? 3 : i < 17 ? 1 : 0) - (i > 26 ? 1 : 0), sideH = (i < 2 || i > 31) && j < 16;
+    if (fringe || sideH) return (i * 7 + j * 3) % 11 === 0 ? C.hairHi : C.hair;
+    for (const cx of [9, 25]) {
+      if (ell(i, j, cx, 20, 2.7, 3.4)) return (i >= cx && i <= cx + 1 && j >= 18 && j <= 19) || (i === cx - 1 && j === 22) ? '#ffffff' : C.eye;
+      if (j === 16 && Math.abs(i - cx) <= 3.5) return C.eye; // lid line
+      if ((j === 13 && Math.abs(i - cx) <= 3) || (j === 14 && Math.abs(i - cx) === 4)) return C.eye; // brow
+      if (ell(i, j, cx < 17 ? 4.5 : 29.5, 24, 3.2, 2.1)) return ell(i, j, cx < 17 ? 4.5 : 29.5, 24, 2, 1.2) ? C.blush : C.blushLo;
+    }
+    if (i === 17 && j === 23) return C.skinShade; if (i === 16 && j === 24) return C.skinShade;
+    if ((j === 27 && i >= 14 && i <= 20) || (j === 26 && (i === 13 || i === 21))) return C.mouth;
+    return C.skin;
+  });
+  const sideTex = (flip) => pixelTex(30, HH, (i, j) => { const u = flip ? 29 - i : i; if (j < 7 || (u > 21 && j < 23) || (u < 2 && j < 13)) return C.hair; if (u >= 11 && u <= 14 && j >= 14 && j <= 20) return C.skinShade; return C.skin; });
+  const backTex = pixelTex(HW, HH, (i, j) => (j < 23 ? ((i * 5 + j) % 13 === 0 ? C.hairHi : C.hair) : C.skin));
+  const topTex = pixelTex(HW, 30, (i, j) => ((i * 3 + j * 5) % 9 === 0 ? C.hairHi : C.hair));
+  const mat = (t) => lit(t);
+
+  const root = new THREE.Group(), body = new THREE.Group(); root.add(body); body.scale.setScalar(0.062);
+  // head
+  const head = new THREE.Mesh(new THREE.BoxGeometry(17, 15.7, 15), [mat(sideTex(false)), mat(sideTex(true)), mat(topTex), seam(C.skin, 5, 5), mat(front), mat(backTex)]);
+  head.position.set(0, 23.35, 0); body.add(head);
+  part(body, 17.8, 1.4, 15.8, C.hair, 0, 31.3, 0); // hair volume on top
+  part(body, 3.6, 2, 3.6, C.skin, 0, 15.2, 0); // neck
+  // torso: sage polo with V notch, collar, placket and two buttons, black pack straps with buckles, trouser band
+  part(body, 11, 8.2, 7, C.sage, 0, 10.6, 0); part(body, 11.2, 0.9, 7.2, C.sageDark, 0, 6.95, 0);
+  part(body, 2.6, 2, 0.5, C.skin, 0, 13.8, 3.55); part(body, 2.6, 1.5, 0.7, C.sageDark, -2.1, 14.2, 3.5); part(body, 2.6, 1.5, 0.7, C.sageDark, 2.1, 14.2, 3.5);
+  part(body, 1.2, 5.4, 0.4, C.sageHi, 0, 10.0, 3.6); glow(body, 0.7, 0.7, 0.3, C.cream, 0, 12.2, 3.85); glow(body, 0.7, 0.7, 0.3, C.cream, 0, 10.2, 3.85);
+  [-1, 1].forEach((s) => { part(body, 1.8, 6.8, 7.5, C.strap, s * 3.4, 11.3, 0); part(body, 2.0, 0.9, 0.4, C.buckle, s * 3.4, 10.4, 3.85); });
+  part(body, 9.6, 9, 4.6, C.pack, 0, 10, -5.8); part(body, 7, 3.4, 0.6, C.packPocket, 0, 7.8, -8.3);
+  // legs and shoes (swing from the hip), grey toe caps
+  const leg = (s) => { const g = new THREE.Group(); g.position.set(s * 2.55, 7, 0); body.add(g); part(g, 4.7, 5.2, 4.7, C.trousers, 0, -2.6, 0); part(g, 4.4, 1.8, 7.6, C.shoe, 0, -6.1, 1.1); part(g, 4.5, 1.1, 2.2, C.toe, 0, -6.4, 3.8); return g; };
+  const legL = leg(-1), legR = leg(1);
+  // arms: sage sleeve with cuff, skin forearm and hand; the watch is on the +x arm (the mascot's left)
+  const arm = (s) => { const g = new THREE.Group(); g.position.set(s * 7, 14.2, 0); body.add(g); part(g, 3.3, 3.2, 3.3, C.sage, 0, -1.4, 0); part(g, 3.45, 0.9, 3.45, C.sageDark, 0, -3.1, 0); part(g, 2.5, 4.4, 2.5, C.skin, 0, -5.6, 0); part(g, 2.7, 2.2, 2.6, C.skin, 0, -8.6, 0); if (s > 0) { part(g, 3.0, 1.6, 3.0, C.watch, 0, -7.0, 0); glow(g, 1.3, 0.5, 0.4, C.glint, 0, -7.0, 1.55); } return g; };
+  const armL = arm(-1), armR = arm(1);
+  return { player: root, armL, armR, legL, legR };
 }
