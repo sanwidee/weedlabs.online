@@ -255,6 +255,23 @@ export default function create(ctx) {
 #wl-hov a{font:700 12px var(--font-sans);color:#e0a84a;text-decoration:underline;padding:2px 0}
 #wl-hov .vd{font-size:11px;padding:3px 6px}
 @media (max-width:720px){.wl-btn{min-height:44px}#wl-card .x{width:44px;min-height:44px}}
+.rooms{display:none}
+@supports (color:oklch(0 0 0)) and (background:color-mix(in oklch,red,blue)){
+#wl-list,.racks{--room-hue:28;--mat-h:50;--mat-c:.07}
+#wl-list{--v-bg:oklch(.34 calc(var(--mat-c)*.85) var(--mat-h));--v-ink:oklch(.95 .03 85);--wood:oklch(.47 var(--mat-c) var(--mat-h));--wood-hi:oklch(.6 var(--mat-c) var(--mat-h));--wood-lo:oklch(.24 calc(var(--mat-c)*.7) var(--mat-h));--v-accent:oklch(.76 .14 var(--room-hue));--v-accent-ink:oklch(.2 .05 var(--room-hue));--area-ink:var(--v-accent);--rack-bg:color-mix(in oklch,var(--wood-lo) 70%,var(--wood));background:var(--v-bg);color:var(--v-ink)}
+#wl-list[data-tone=light]{--v-bg:oklch(.9 calc(var(--mat-c)*.6) var(--mat-h));--v-ink:oklch(.25 calc(var(--mat-c)*.8) var(--mat-h));--wood:oklch(.78 var(--mat-c) var(--mat-h));--wood-hi:oklch(.87 calc(var(--mat-c)*.8) var(--mat-h));--wood-lo:oklch(.46 var(--mat-c) var(--mat-h));--v-accent:oklch(.7 .15 var(--room-hue));--area-ink:oklch(.42 var(--mat-c) var(--mat-h));--rack-bg:var(--wood-lo)}
+#wl-list h2.area{color:var(--area-ink)}
+#wl-list .rack{background:var(--rack-bg);border-color:var(--wood)}
+#wl-list .rack header b{color:oklch(.96 .03 85)}#wl-list .rack header span{color:oklch(.9 .05 85)}
+#wl-list .rack .plank{background:linear-gradient(var(--wood-hi),var(--wood))}
+.racks .wl-top{background:oklch(.24 calc(var(--mat-c)*.7) var(--mat-h))}
+.rooms{display:flex;gap:8px;overflow-x:auto;padding:2px 14px 4px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.rooms::-webkit-scrollbar{display:none}
+.rooms button{flex:0 0 auto;display:flex;align-items:center;gap:8px;min-height:44px;padding:0 14px;border-radius:999px;border:2px solid var(--wood);background:transparent;color:var(--v-ink);font:700 13px var(--font-sans);cursor:pointer}
+.rooms button i{width:14px;height:14px;border-radius:50%;border:2px solid var(--v-ink)}
+.rooms button[aria-pressed=true]{background:var(--v-accent);color:var(--v-accent-ink);border-color:var(--v-accent)}
+.rooms button[aria-pressed=true] i{border-color:var(--v-accent-ink)}
+}
 `;
   const st2 = document.createElement('style'); st2.textContent = CSS2; document.head.append(st2);
 
@@ -663,6 +680,22 @@ export default function create(ctx) {
     renderer.render(scene, cam);
   }
 
+  // ---------- rooms: a room recolours the racks (wall, wood, accent). Phones and the no-WebGL list only; the 3D room is not themed ----------
+  const ROOMS = [['athenaeum', 'Athenaeum', 28, 50, 0.07, 'dark'], ['zen', 'Zen', 140, 88, 0.05, 'light'], ['archive', 'Archive', 215, 255, 0.03, 'dark'], ['conservatory', 'Conservatory', 150, 138, 0.04, 'light'], ['penthouse', 'Penthouse', 310, 350, 0.04, 'dark'], ['loft', 'Loft', 45, 28, 0.09, 'dark'], ['orchard', 'Orchard', 350, 68, 0.065, 'light'], ['office', 'Office', 175, 230, 0.012, 'light'], ['university', 'University', 255, 92, 0.035, 'light']];
+  let roomId = ROOMS[0][0]; try { roomId = localStorage.getItem('wl-room') || roomId; } catch (e) { /* private window: keep the default room */ }
+  function applyRoom(id, save) {
+    const r = ROOMS.find((x) => x[0] === id) || ROOMS[0]; roomId = r[0];
+    [listEl, ui].forEach((el) => { el.style.setProperty('--room-hue', r[2]); el.style.setProperty('--mat-h', r[3]); el.style.setProperty('--mat-c', r[4]); el.dataset.tone = r[5]; });
+    listEl.querySelectorAll('.rooms button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.room === roomId)));
+    if (save) { try { localStorage.setItem('wl-room', roomId); } catch (e) { /* not remembered, still applied */ } }
+  }
+  function roomPicker() {
+    const nav = h('nav', { className: 'rooms' }, ROOMS.map((r) => {
+      const dot = h('i'); dot.style.background = 'oklch(' + (r[5] === 'light' ? 0.78 : 0.47) + ' ' + r[4] + ' ' + r[3] + ')';
+      const b = h('button', { type: 'button' }, [dot, r[1]]); b.dataset.room = r[0]; b.addEventListener('click', () => applyRoom(r[0], true)); return b;
+    }));
+    nav.setAttribute('aria-label', 'Ruangan'); return nav;
+  }
   // ---------- 2D racks: phones (<= 720px) and the no-WebGL fallback ----------
   function coverEl(b, area) {
     const bg = PALC[hash(b.slug || b.title) % PALC.length], v = String(b.verdict || '');
@@ -679,7 +712,7 @@ export default function create(ctx) {
     const areas = mapAreas(m), wrap = h('div');
     const next = []; let nBooks = 0;
     areas.forEach((a) => { const top = rankReadNext(a.books); if (!top.length) return; const lab = h('span', { className: 'al', text: a.name }); lab.style.background = a.color; next.push(lab, ...top.map((b) => coverEl(b, a))); nBooks += top.length; });
-    wrap.append(h('h2', { className: 'area', text: 'Baca berikutnya' }), rackOf('Terbaru per area', nBooks + ' buku', next));
+    wrap.append(roomPicker(), h('h2', { className: 'area', text: 'Baca berikutnya' }), rackOf('Terbaru per area', nBooks + ' buku', next));
     areas.forEach((a) => {
       wrap.append(h('h2', { className: 'area', text: a.name }));
       a.shelves.forEach((s) => {
@@ -688,7 +721,7 @@ export default function create(ctx) {
         list.forEach((b, i) => bookIndex.push({ b, el: covers[i], hay: norm([b.title, (b.tags || []).join(' '), b.summary].join(' ')) }));
       });
     });
-    listEl.replaceChildren(wrap); listEl.scrollTop = 0; matchSet = null; search.value = ''; renderResults();
+    listEl.replaceChildren(wrap); applyRoom(roomId); listEl.scrollTop = 0; matchSet = null; search.value = ''; renderResults();
   }
   function showRackChrome() {
     inLib = true; listEl.hidden = false; searchBox.hidden = false; chips.hidden = true; backBtn.hidden = true; prevB.hidden = nextB.hidden = true; titleEl.textContent = 'Perpustakaan';
