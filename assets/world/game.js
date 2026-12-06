@@ -116,7 +116,7 @@ function start(THREE) {
     { id: 'library', name: 'Perpustakaan', domain: 'khusus pemilik', href: '/?enter=library', go: 'Masuk perpustakaan', badge: 'Privat', swatch: '#8a5a2e', sameTab: true,
       desc: 'Arsip dokumen Weed Labs. Khusus pemilik, masuk dengan Google.',
       r: { x0: 15, x1: 21, z0: 12, z1: 17 }, h: 4, wall: '#f1e4c3', corner: '#7b4f2a', roof: '#8a5a2e', library: true },
-    { id: 'welkam', name: 'Welkam', domain: 'team only', href: '/library/files/welkam-map.html', go: 'Open the Welkam map', badge: 'Private', swatch: '#FFC000', sameTab: true,
+    { id: 'welkam', name: 'Welkam', domain: 'team only', href: '/library/files/welkam-space.html', go: 'Open the Welkam space', badge: 'Private', swatch: '#FFC000', sameTab: true,
       desc: 'A partner project, not a Weed Labs product. The team map opens after Google sign-in.',
       r: { x0: -21, x1: -16, z0: 12, z1: 17 }, h: 4, wall: '#FBFAF7', corner: '#3F1D03', roof: '#FFC000' },
     { id: 'wads', name: 'Wads', domain: 'wads.weedlabs.online', href: 'https://wads.weedlabs.online', badge: 'New', swatch: '#198A86',
