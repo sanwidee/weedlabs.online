@@ -366,8 +366,8 @@ export default function create(ctx) {
       const CW = 240, CH = 320, c = cv(CW, CH), x = c.getContext('2d'), bg = PALC[hash(b.slug || b.title) % PALC.length];
       x.fillStyle = bg; x.fillRect(0, 0, CW, CH); x.fillStyle = 'rgba(255,255,255,.22)'; x.fillRect(0, 0, 14, CH); x.fillRect(22, 24, CW - 44, 4);
       x.fillStyle = lumi(bg) > 0.55 ? '#2b1b0e' : '#fbf1dc'; x.textBaseline = 'top'; x.textAlign = 'left';
-      let fs = 38, lines; for (; fs >= 20; fs -= 2) { x.font = FONT(800, fs); lines = wrapText(x, b.title || '', CW - 56); if (lines.length * fs * 1.15 <= CH - 90) break; }
-      lines.forEach((ln, i) => x.fillText(ln, 28, 44 + i * fs * 1.15));
+      let fs = 38, lines; for (; fs >= 20; fs -= 2) { x.font = FONT(800, fs); lines = wrapText(x, b.title || '', CW - 56); if (lines.length * fs * 1.15 <= CH - 90 && lines.every((l) => x.measureText(l).width <= CW - 56)) break; }
+      lines.forEach((ln, i) => x.fillText(ln, 28, 44 + i * fs * 1.15, CW - 56));
       x.font = FONT(700, 17); x.globalAlpha = 0.8; x.fillText(String((b.tags || [])[0] || '').toUpperCase(), 28, CH - 36); x.globalAlpha = 1;
       return tex(c);
     }
@@ -411,7 +411,7 @@ export default function create(ctx) {
       own.push(box(GL + 0.2, 0.14, GD + 0.1, wm, 0, H + 0.07, 0, grp));
       const rug = new THREE.Mesh(new THREE.PlaneGeometry(GL, 2.8), lam(a.color)); rug.rotation.x = -PI / 2; rug.position.set(cx, 0.012, gz + GD / 2 + 1.5); scene.add(rug); // rug stays opaque
       const band = plate(s, a.color, 3.6, 0.62, 0.34); band.position.set(0, H + 0.5, GD / 2 + 0.02); grp.add(band);
-      const bl = blade(s, a.color, 0.62, 3.6); g.mats.push(band.material, bl.material); bl.position.set(a.side * (COR - 0.45), 2.7, gz + GD / 2 + 0.05); scene.add(bl);
+      const bl = blade(s, a.color, 0.62, 3.6); band.material.userData.soft = bl.material.userData.soft = true; g.mats.push(band.material, bl.material); bl.position.set(a.side * (COR - 0.45), 2.7, gz + GD / 2 + 0.05); scene.add(bl);
       const rows = [1, 2, 3, 0, ...Array.from({ length: Math.max(0, R - 4) }, (_, k) => k + 4)], perR = rows.map(() => []);
       list.forEach((b, k) => perR[Math.floor(k / perRow)].push(b));
       const decor = [];
@@ -420,7 +420,7 @@ export default function create(ctx) {
         let x = 0, k = 0;
         while (x < inner) {
           if (k < real.length && x >= anchors[k] - 0.41) {
-            const cm = new THREE.MeshBasicMaterial({ map: coverTex(real[k]) }); g.mats.push(cm);
+            const cm = new THREE.MeshBasicMaterial({ map: coverTex(real[k]) }); cm.userData.soft = true; g.mats.push(cm);
             const o = new THREE.Mesh(new THREE.BoxGeometry(COVER.w, COVER.h, COVER.d), [pm, pm, pm, pm, cm, pm]);
             o.userData.book = real[k]; o.userData.g = g; o.position.set(-inner / 2 + x + 0.41, by + COVER.h / 2, 0.28); grp.add(o); pickBooks.push(o); g.meshes.push(o); x += 0.82; k++;
           } else { const w = 0.07 + rnd() * 0.1, hh = 0.6 + rnd() * 0.38; if (x + w > inner) break; decor.push([-inner / 2 + x + w / 2, by + hh / 2, w, hh, SPINES[Math.floor(rnd() * SPINES.length)]]); x += w + 0.01; }
@@ -632,7 +632,7 @@ export default function create(ctx) {
       g.fadeT = walking && segHitsBox(camPos.x, camPos.z, W.x, W.z, g.box) ? 0.12 : 1;
       const f = first || reduce() ? g.fadeT : g.fade + (g.fadeT - g.fade) * Math.min(1, dt * 10);
       if (Math.abs(f - g.fade) < 0.002 && !first) return; g.fade = f;
-      const t = f < 0.99; g.mats.forEach((m) => { if (m.transparent !== t) { m.transparent = t; m.needsUpdate = true; } m.opacity = f; m.depthWrite = !t; });
+      const t = f < 0.99; g.mats.forEach((m) => { if (m.transparent !== t) { m.transparent = t; m.needsUpdate = true; } m.opacity = m.userData.soft ? Math.max(0, (f - 0.12) / 0.88) : f; m.depthWrite = !t; });
     });
   }
 

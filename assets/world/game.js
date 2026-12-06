@@ -358,7 +358,7 @@ function start(THREE) {
   // ---------- lazy library / enter-building module ----------
   let locked = false, cine = null, alt = null, libP = null;
   const anchorOf = (s) => (s.door ? { x: s.door.x, z: s.door.z } : (({ x0, x1, z0, z1 }) => ({ x: (x0 + x1) / 2, z: (z0 + z1) / 2 }))(footprint(s)));
-  const lib = () => libP || (libP = import('./library.js?v=20261206a').then((m) => m.default({
+  const lib = () => libP || (libP = import('./library.js?v=20261206b').then((m) => m.default({
     THREE, renderer, canvas, params, camPos, camLook, spots: byId, anchor: anchorOf,
     lock: (b) => { locked = b; if (b) { keys.clear(); joy = null; joyEl.classList.remove('on'); } },
     setCine: (f) => { cine = f; }, setAlt: (f) => { alt = f; }, setPlayerVisible: (v) => { player.visible = v; },
