@@ -2,6 +2,7 @@
 // Controls: WASD / arrows (Shift runs), or press-and-drag anywhere for a floating joystick (touch and mouse).
 // Debug: ?shot=intro|spawn|hq|qlipper|library… jumps straight to a view for screenshots.
 // Enter-building animation, framed tools and the private library live in library.js (lazy).
+import { buildMascot } from './mascot.js?v=20261208a';
 const $ = (s) => document.querySelector(s);
 const canvas = $('#game');
 const params = new URLSearchParams(location.search);
@@ -116,7 +117,7 @@ function start(THREE) {
     { id: 'library', name: 'Perpustakaan', domain: 'khusus pemilik', href: '/?enter=library', go: 'Masuk perpustakaan', badge: 'Privat', swatch: '#8a5a2e', sameTab: true,
       desc: 'Arsip dokumen Weed Labs. Khusus pemilik, masuk dengan Google.',
       r: { x0: 15, x1: 21, z0: 12, z1: 17 }, h: 4, wall: '#f1e4c3', corner: '#7b4f2a', roof: '#8a5a2e', library: true },
-    { id: 'welkam', name: 'Welkam', domain: 'team only', href: '/library/files/welkam-map.html', go: 'Open the Welkam map', badge: 'Private', swatch: '#FFC000', sameTab: true,
+    { id: 'welkam', name: 'Welkam', domain: 'team only', href: '/library/files/welkam-space.html', go: 'Open the Welkam space', badge: 'Private', swatch: '#FFC000', sameTab: true,
       desc: 'A partner project, not a Weed Labs product. The team map opens after Google sign-in.',
       r: { x0: -21, x1: -16, z0: 12, z1: 17 }, h: 4, wall: '#FBFAF7', corner: '#3F1D03', roof: '#FFC000' },
     { id: 'wads', name: 'Wads', domain: 'wads.weedlabs.online', href: 'https://wads.weedlabs.online', badge: 'New', swatch: '#198A86',
@@ -283,38 +284,22 @@ function start(THREE) {
   }
   scene.add(clouds);
 
-  // ---------- player (blocky) ----------
-  const skinRGB = '#e0ac7e', hairRGB = '#3b2a1d';
-  const ptex = (w, h, draw) => tex(draw, w, h);
-  const headTex = {
-    front: ptex(8, 8, (x) => { noisy(skinRGB, 0.04)(x, 8, 8); const hr = hexRgb(hairRGB); for (let i = 0; i < 8; i++) { px(x, i, 0, hr); px(x, i, 1, hr); } px(x, 0, 2, hr); px(x, 7, 2, hr); px(x, 1, 4, [255, 255, 255]); px(x, 2, 4, [40, 50, 80]); px(x, 5, 4, [40, 50, 80]); px(x, 6, 4, [255, 255, 255]); px(x, 3, 6, [170, 110, 80]); px(x, 4, 6, [170, 110, 80]); }),
-    side: ptex(8, 8, (x) => { noisy(skinRGB, 0.04)(x, 8, 8); const hr = hexRgb(hairRGB); for (let i = 0; i < 8; i++) for (let j = 0; j < 3; j++) px(x, i, j, hr); for (let j = 3; j < 5; j++) px(x, 7, j, hr); }),
-    back: ptex(8, 8, (x) => { noisy(hairRGB, 0.08)(x, 8, 8); for (let i = 0; i < 8; i++) px(x, i, 7, hexRgb(skinRGB)); }),
-    top: ptex(8, 8, noisy(hairRGB, 0.08)),
-    bottom: ptex(8, 8, noisy(skinRGB, 0.04)),
-  };
-  const shirtTex = ptex(8, 12, (x) => { noisy('#0d9373', 0.06)(x, 8, 12); for (let i = 2; i < 6; i++) px(x, i, 0, [7, 112, 90]); px(x, 5, 3, [0, 200, 150]); px(x, 5, 4, [0, 200, 150]); px(x, 4, 3, [0, 200, 150]); });
-  const shirtSide = ptex(4, 12, noisy('#0d9373', 0.06));
-  const armTex = ptex(4, 12, (x) => { noisy('#0d9373', 0.06)(x, 4, 12); for (let i = 0; i < 4; i++) for (let j = 5; j < 12; j++) px(x, i, j, shade(hexRgb(skinRGB), 0.96 + rnd() * 0.08)); });
-  const legTex = ptex(4, 12, (x) => { noisy('#1f3a5a', 0.06)(x, 4, 12); for (let i = 0; i < 4; i++) for (let j = 10; j < 12; j++) px(x, i, j, [50, 50, 55]); });
-  const pm = (t) => new THREE.MeshLambertMaterial({ map: t });
+  // ---------- player: the same San mascot as the library (mascot.js) ----------
   const ghostMat = new THREE.MeshBasicMaterial({ color: 0x00c896, transparent: true, opacity: 0.45, depthWrite: false, depthFunc: THREE.GreaterDepth });
-  const player = new THREE.Group();
-  function part(w, h, d, mats, parent, x, y, z) {
-    const g = new THREE.BoxGeometry(w, h, d);
-    const m = new THREE.Mesh(g, mats); m.position.set(x, y, z); m.castShadow = true;
-    const gh = new THREE.Mesh(g, ghostMat); gh.position.copy(m.position); gh.renderOrder = 20;
-    parent.add(m, gh);
-    return m;
-  }
-  const H = headTex;
-  part(0.5, 0.5, 0.5, [pm(H.side), pm(H.side), pm(H.top), pm(H.bottom), pm(H.front), pm(H.back)], player, 0, 1.75, 0);
-  const sm = [pm(shirtSide), pm(shirtSide), pm(shirtSide), pm(shirtSide), pm(shirtTex), pm(shirtTex)];
-  part(0.5, 0.75, 0.25, sm, player, 0, 1.125, 0);
-  const limb = (t, x, y) => { const pivot = new THREE.Group(); pivot.position.set(x, y, 0); player.add(pivot); part(0.25, 0.75, 0.25, pm(t), pivot, 0, -0.375, 0); return pivot; };
-  const armL = limb(armTex, -0.375, 1.5), armR = limb(armTex, 0.375, 1.5);
-  const legL = limb(legTex, -0.125, 0.75), legR = limb(legTex, 0.125, 0.75);
-  player.scale.setScalar(0.92);
+  const mkCanvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+  const { player, armL, armR, legL, legR } = buildMascot(THREE, mkCanvas);
+  const meshes = []; player.traverse((o) => { if (o.isMesh) meshes.push(o); });
+  meshes.forEach((m) => {
+    m.castShadow = true;
+    // outdoors the sun lights it, so less of the glow the warm library room needs
+    (Array.isArray(m.material) ? m.material : [m.material]).forEach((mt) => { if ('emissiveIntensity' in mt) mt.emissiveIntensity = 0.15; });
+  });
+  // seen through walls as a faint green shape. One box around the whole figure: per-part ghosts showed through the mascot's own overlapping parts.
+  player.updateMatrixWorld(true);
+  const bb = new THREE.Box3().setFromObject(player), bs = bb.getSize(new THREE.Vector3()), bc = bb.getCenter(new THREE.Vector3());
+  const ghost = new THREE.Mesh(new THREE.BoxGeometry(bs.x * 1.04, bs.y * 1.02, bs.z * 1.04), ghostMat);
+  ghost.position.copy(player.worldToLocal(bc)); ghost.renderOrder = 20; player.add(ghost);
+  player.scale.setScalar(0.93);
   scene.add(player);
   const pos = new THREE.Vector3(0, 1, 16.5);
   let yaw = Math.PI, walkPhase = 0, moveAmt = 0;
@@ -358,7 +343,7 @@ function start(THREE) {
   // ---------- lazy library / enter-building module ----------
   let locked = false, cine = null, alt = null, libP = null;
   const anchorOf = (s) => (s.door ? { x: s.door.x, z: s.door.z } : (({ x0, x1, z0, z1 }) => ({ x: (x0 + x1) / 2, z: (z0 + z1) / 2 }))(footprint(s)));
-  const lib = () => libP || (libP = import('./library.js?v=20261206b').then((m) => m.default({
+  const lib = () => libP || (libP = import('./library.js?v=20261208a').then((m) => m.default({
     THREE, renderer, canvas, params, camPos, camLook, spots: byId, anchor: anchorOf,
     lock: (b) => { locked = b; if (b) { keys.clear(); joy = null; joyEl.classList.remove('on'); } },
     setCine: (f) => { cine = f; }, setAlt: (f) => { alt = f; }, setPlayerVisible: (v) => { player.visible = v; },
