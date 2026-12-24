@@ -1,7 +1,3 @@
-// Weed Labs walkable block world. Every building is a product; walk to its door to see what it does.
-// Controls: WASD / arrows (Shift runs), or press-and-drag anywhere for a floating joystick (touch and mouse).
-// Debug: ?shot=intro|spawn|hq|qlipper|library… jumps straight to a view for screenshots.
-// Enter-building animation, framed tools and the private library live in library.js (lazy).
 const $ = (s) => document.querySelector(s);
 const canvas = $('#game');
 const params = new URLSearchParams(location.search);
@@ -34,7 +30,6 @@ function start(THREE) {
   sun.shadow.bias = -0.0006;
   scene.add(sun, sun.target);
 
-  // ---------- pixel textures ----------
   let seed = 11;
   const rnd = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
   const hexRgb = (h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
@@ -79,8 +74,6 @@ function start(THREE) {
     return M[k]();
   }
 
-  // ---------- world model ----------
-  // block (x,y,z) fills x±0.5, y..y+1, z±0.5; ground layer is y=0 so feet stand at y=1
   const X0 = -28, X1 = 27, Z0 = -22, Z1 = 21;
   const blocks = [];
   const occ = new Set();
@@ -96,7 +89,6 @@ function start(THREE) {
   }
   const inR = (x, z, r, m = 0) => x >= r.x0 - m && x <= r.x1 + m && z >= r.z0 - m && z <= r.z1 + m;
 
-  // brand colours: _brand/<slug>.md and the live sites (checked 9 Oct 2026)
   const SPOTS = [
     { id: 'hq', name: 'Weed Labs HQ', domain: 'weedlabs.online', href: '/classic/', go: 'See everything in list view', sameTab: true, badge: 'HQ', swatch: '#0d9373',
       desc: 'Where every product on this island gets designed, built and shipped. One person, one server, a lot of late nights.',
@@ -135,7 +127,6 @@ function start(THREE) {
   const plaza = { x0: -3, x1: 3, z0: 16, z1: 20 };
   const footprint = (s) => s.r || (s.stall && { x0: s.stall.x0, x1: s.stall.x1, z0: s.stall.zc - 1, z1: s.stall.zc + 1 }) || (s.sign && { x0: s.sign.x, x1: s.sign.x, z0: s.sign.z, z1: s.sign.z });
 
-  // ground
   for (let x = X0; x <= X1; x++) for (let z = Z0; z <= Z1; z++) {
     const edge = x === X0 || x === X1 || z === Z0 || z === Z1;
     if (inR(x, z, pond)) { put('water', x, 0, z, { solid: true }); continue; }
@@ -206,14 +197,12 @@ function start(THREE) {
   }
   SPOTS.forEach((p) => (p.hq || p.wall ? office(p) : p.scaffold ? scaffold(p) : p.stall ? stall(p) : signpost(p)));
 
-  // street lamps along the avenue
   [[-3, -3], [3, -3], [-3, 3], [3, 3], [-3, 11], [3, 11]].forEach(([x, z]) => {
     put('s#3b3b3b', x, 1, z, { sx: 0.2, sz: 0.2, solid: true });
     put('s#3b3b3b', x, 2, z, { sx: 0.2, sz: 0.2 });
     put('lamp', x, 3, z, { s: 0.45 });
   });
 
-  // trees and flowers fill the free grass
   const blockedForTree = (x, z) => x <= X0 + 1 || x >= X1 - 1 || z <= Z0 + 1 || z >= Z1 - 1 ||
     SPOTS.some((s) => inR(x, z, footprint(s), 3)) || inR(x, z, pond, 2) || inR(x, z, plaza, 3) ||
     streets(x, z) || streets(x + 1, z) || streets(x - 1, z) || streets(x, z + 1) || streets(x, z - 1) || streets(x, z + 2) || streets(x, z - 2) || Math.abs(x) <= 4 && z > -8;
@@ -241,7 +230,6 @@ function start(THREE) {
     if (put('s' + flowerCols[n % 4], x, 1, z, { s: 0.22 })) n++;
   }
 
-  // ---------- instancing (static) ----------
   const geo = new THREE.BoxGeometry(1, 1, 1);
   const groups = {};
   blocks.forEach((b) => (groups[b.k] = groups[b.k] || []).push(b));
@@ -262,13 +250,11 @@ function start(THREE) {
     scene.add(mesh);
   });
 
-  // ocean plane around the island
   const seaTex = M.water().map.clone(); seaTex.needsUpdate = true; seaTex.repeat.set(140, 140);
   const sea = new THREE.Mesh(new THREE.PlaneGeometry(280, 280), new THREE.MeshLambertMaterial({ map: seaTex, color: 0xb9d9ff }));
   sea.rotation.x = -Math.PI / 2; sea.position.y = 0.18; sea.receiveShadow = renderer.shadowMap.enabled;
   scene.add(sea);
 
-  // clouds drift over
   const clouds = new THREE.Group();
   const cloudGeo = new THREE.BoxGeometry(1, 1, 1);
   for (let c = 0; c < 9; c++) {
@@ -280,7 +266,6 @@ function start(THREE) {
   }
   scene.add(clouds);
 
-  // ---------- player (blocky) ----------
   const skinRGB = '#e0ac7e', hairRGB = '#3b2a1d';
   const ptex = (w, h, draw) => tex(draw, w, h);
   const headTex = {
@@ -316,7 +301,6 @@ function start(THREE) {
   const pos = new THREE.Vector3(0, 1, 16.5);
   let yaw = Math.PI, walkPhase = 0, moveAmt = 0;
 
-  // ---------- labels ----------
   const labelsEl = $('#labels');
   const signs = SPOTS.map((s) => {
     const b = document.createElement('button');
@@ -328,7 +312,6 @@ function start(THREE) {
     return { el: b, s, p: new THREE.Vector3((f.x0 + f.x1) / 2, s.top, (f.z0 + f.z1) / 2) };
   });
 
-  // ---------- card ----------
   const card = $('#card');
   let cardSpot = null, cardManual = false, dismissed = null;
   function openCard(s, manual) {
@@ -344,7 +327,7 @@ function start(THREE) {
   }
   function closeCard() { card.classList.remove('open'); card.setAttribute('aria-hidden', 'true'); cardSpot = null; cardManual = false; }
   const go = card.querySelector('.card-go');
-  go.addEventListener('click', (e) => { // plain click plays the enter animation; modified clicks keep native behaviour
+  go.addEventListener('click', (e) => {
     if (!cardSpot || cardSpot.classic || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button) return;
     e.preventDefault(); const s = cardSpot;
     lib().then((l) => l.visit(s)).catch(() => { if (s.id !== 'library') location.assign(s.href); });
@@ -352,7 +335,6 @@ function start(THREE) {
   card.querySelector('.card-close').addEventListener('click', () => { dismissed = cardSpot; closeCard(); });
   card.addEventListener('pointerdown', (e) => e.stopPropagation());
 
-  // ---------- lazy library / enter-building module ----------
   let locked = false, cine = null, alt = null, libP = null;
   const anchorOf = (s) => (s.door ? { x: s.door.x, z: s.door.z } : (({ x0, x1, z0, z1 }) => ({ x: (x0 + x1) / 2, z: (z0 + z1) / 2 }))(footprint(s)));
   const lib = () => libP || (libP = import('./library.js?v=20261014a').then((m) => m.default({
@@ -363,7 +345,6 @@ function start(THREE) {
     placeOutside: (s) => { const a = anchorOf(s); pos.set(a.x, 1, a.z + 1.9); yaw = Math.PI; dismissed = s; },
   })));
 
-  // ---------- input ----------
   const keys = new Set();
   const KEYMAP = { KeyW: 'u', ArrowUp: 'u', KeyS: 'd', ArrowDown: 'd', KeyA: 'l', ArrowLeft: 'l', KeyD: 'r', ArrowRight: 'r' };
   addEventListener('keydown', (e) => {
@@ -383,7 +364,7 @@ function start(THREE) {
   canvas.addEventListener('pointerdown', (e) => {
     if (joy || !playing || locked) return;
     joy = { id: e.pointerId, ox: e.clientX, oy: e.clientY, x: 0, y: 0 };
-    try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* older Safari */ }
+    try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
     joyEl.style.transform = `translate(${e.clientX}px, ${e.clientY}px)`;
     knob.style.transform = 'translate(0,0)';
     joyEl.classList.add('on');
@@ -404,7 +385,6 @@ function start(THREE) {
   let zoom = 1;
   canvas.addEventListener('wheel', (e) => { zoom = Math.min(1.6, Math.max(0.6, zoom * (e.deltaY > 0 ? 1.08 : 0.93))); e.preventDefault(); }, { passive: false });
 
-  // ---------- intro / flow ----------
   const intro = $('#intro'), startBtn = $('#start'), toast = $('#toast');
   let playing = false, introT = 0, flyT = 1;
   function toastMsg(t, ms = 4200) { toast.textContent = t; toast.classList.add('on'); clearTimeout(toastMsg.h); toastMsg.h = setTimeout(() => toast.classList.remove('on'), ms); }
@@ -419,7 +399,6 @@ function start(THREE) {
   $('#help').addEventListener('click', () => { playing = false; intro.classList.remove('hide'); startBtn.textContent = 'Back to the world'; });
   startBtn.disabled = false; startBtn.textContent = 'Start exploring';
 
-  // ---------- minimap ----------
   const mm = $('#minimap'), mctx = mm.getContext('2d');
   const MW = mm.width, MH = mm.height, mpad = 6;
   const msx = (MW - mpad * 2) / (X1 - X0 + 1), msz = (MH - mpad * 2) / (Z1 - Z0 + 1);
@@ -446,7 +425,6 @@ function start(THREE) {
     mctx.restore();
   }
 
-  // ---------- movement + collision ----------
   const RADIUS = 0.3;
   function hits(x, z) {
     for (let cx = Math.round(x - RADIUS); cx <= Math.round(x + RADIUS); cx++) for (let cz = Math.round(z - RADIUS); cz <= Math.round(z + RADIUS); cz++) {
@@ -458,7 +436,6 @@ function start(THREE) {
   }
   const zoneAt = (x, z) => SPOTS.find((s) => s.zone && x >= s.zone.x0 && x <= s.zone.x1 && z >= s.zone.z0 && z <= s.zone.z1) || null;
 
-  // ---------- debug shots ----------
   const shot = params.get('shot');
   if (shot && shot !== 'intro') {
     const s = byId[shot];
@@ -467,8 +444,7 @@ function start(THREE) {
     if (shot === 'library') lib().then((l) => l.enterLibrary({ instant: true }));
   }
 
-  // ---------- camera ----------
-  const CY = 0.55; // camera yaw: looking from the south-south-east so walls show depth
+  const CY = 0.55;
   const camPos = new THREE.Vector3(), camLook = new THREE.Vector3(), tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3();
   function resize() {
     const w = window.innerWidth, h = window.innerHeight;
@@ -482,26 +458,24 @@ function start(THREE) {
   function camGoal(out, look) {
     const portrait = camera.aspect < 1;
     const dist = (portrait ? 31 : 25) * zoom;
-    const ahead = portrait ? 5 : 3.5; // keep the player in the lower part of the screen so more world shows ahead
+    const ahead = portrait ? 5 : 3.5;
     const lx = pos.x - Math.sin(CY) * ahead, lz = pos.z - Math.cos(CY) * ahead;
     look.set(lx, 1.2, lz);
     out.set(lx + Math.sin(CY) * dist * 0.6, 1.2 + dist * 0.8, lz + Math.cos(CY) * dist * 0.6);
   }
   camGoal(camPos, camLook);
-  if (params.get('enter') === 'library') { // back from Google sign-in: teleport to the door and walk in
+  if (params.get('enter') === 'library') {
     const d = byId.library.door; pos.set(d.x, 1, d.z + 1.9); yaw = Math.PI; dismissed = byId.library;
     beginPlay(); flyT = 1; camGoal(camPos, camLook); history.replaceState(null, '', location.pathname);
     lib().then((l) => l.enterLibrary());
   }
 
-  // ---------- loop ----------
   const v3 = new THREE.Vector3();
   let last = performance.now();
   function frame(now) {
     const dt = Math.min(0.1, (now - last) / 1000); last = now;
     if (document.hidden) { requestAnimationFrame(frame); return; }
 
-    // input → world velocity (camera faces -z, so screen up is -z)
     let ix = 0, iz = 0;
     if (playing) {
       if (keys.has('u')) iz -= 1; if (keys.has('d')) iz += 1; if (keys.has('l')) ix -= 1; if (keys.has('r')) ix += 1;
@@ -528,16 +502,14 @@ function start(THREE) {
     player.position.set(pos.x, pos.y + Math.abs(Math.sin(walkPhase)) * 0.06 * moveAmt, pos.z);
     player.rotation.y = yaw;
 
-    // zones → cards
     if (playing) {
       const z = zoneAt(pos.x, pos.z);
       if (z !== dismissed && dismissed && !z) dismissed = null;
       if (z && z !== cardSpot && z !== dismissed) openCard(z, false);
       else if (!z && cardSpot && !cardManual) closeCard();
-      else if (!z && cardSpot && cardManual && mag > 0 && !zoneAt(pos.x, pos.z)) { /* manual cards stay until closed */ }
+      else if (!z && cardSpot && cardManual && mag > 0 && !zoneAt(pos.x, pos.z)) {}
     }
 
-    // camera: orbit while the intro shows, then follow
     if (!playing && flyT >= 1 && (!shot || shot === 'intro')) {
       introT += dt * 0.08;
       camLook.set(0, 3, -2);
@@ -551,12 +523,10 @@ function start(THREE) {
     }
     camera.position.copy(camPos); camera.lookAt(camLook);
 
-    // sun and shadows follow the player
     sun.position.set(pos.x + 18, 34, pos.z + 12); sun.target.position.set(pos.x, 0, pos.z);
     seaTex.offset.x = (now / 60000) % 1; seaTex.offset.y = (now / 90000) % 1;
     clouds.children.forEach((g) => { g.position.x += g.userData.v * dt; if (g.position.x > 70) g.position.x = -70; });
 
-    // labels near the player
     const w = window.innerWidth, h = window.innerHeight;
     signs.forEach((sg) => {
       const dist = Math.hypot(sg.p.x - pos.x, sg.p.z - pos.z);

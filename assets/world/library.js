@@ -1,5 +1,3 @@
-// Weed Labs world: building-enter animation, framed tools, and the private library (Perpustakaan).
-// Lazy-loaded by game.js. Library content comes only from fetch('/library/manifest.json') at runtime.
 export const isCheckout = (u) => /scalev|myscalev|checkout|\/offer|\/promo|\/p\//i.test(String(u));
 const FRAME_SANDBOX = 'allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-top-navigation-by-user-activation';
 const reduce = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -77,7 +75,6 @@ export default function create(ctx) {
     return wait(ms || 0);
   }
 
-  // ---------- enter-building animation ----------
   function push(spot, dur, color) {
     ctx.lock(true); fade.style.background = color;
     if (reduce()) { return fadeTo(1, 250); }
@@ -87,7 +84,7 @@ export default function create(ctx) {
       let t0 = 0, done = false;
       fade.style.pointerEvents = 'auto'; fade.style.transition = 'none';
       ctx.setCine((now) => {
-        if (done) return; // camera stays at the door
+        if (done) return;
         if (!t0) t0 = now;
         const t = Math.min(1, (now - t0) / (dur * 1000)), e = t * t * (3 - 2 * t);
         ctx.camPos.lerpVectors(c0, c1, e); ctx.camLook.lerpVectors(l0, l1, e);
@@ -104,7 +101,6 @@ export default function create(ctx) {
   const reset = () => { fade.style.opacity = 0; fade.style.pointerEvents = 'none'; ctx.setCine(null); ctx.lock(false); ctx.setPlayerVisible(true); busy = false; };
   addEventListener('pageshow', (e) => { if (e.persisted && !inLib && !frameSpot) reset(); });
 
-  // ---------- product CTA ----------
   async function visit(spot) {
     if (busy) return;
     if (spot.id === 'library') return enterLibrary();
@@ -136,7 +132,6 @@ export default function create(ctx) {
     await fadeTo(1, 200); fr.root.hidden = true; await comeOut(s);
   }
 
-  // ---------- sign-in panel ----------
   let sign = null;
   function showSignIn() {
     if (!sign) {
@@ -150,7 +145,6 @@ export default function create(ctx) {
     sign.hidden = false; sign.a.focus({ preventScroll: true });
   }
 
-  // ---------- library data ----------
   async function fetchManifest() {
     const o = params.get('libmanifest'), url = o && o[0] === '/' && o[1] !== '/' ? o : '/library/manifest.json';
     try {
@@ -167,8 +161,8 @@ export default function create(ctx) {
     if (!m) { busy = false; showSignIn(); return; }
     const spot = ctx.spots.library;
     if (opts.instant) { ctx.lock(true); fade.style.background = '#f4dcae'; fade.style.opacity = 1; }
-    const pushed = opts.instant ? null : push(spot, 1.2, '#f4dcae'); // dolly plays while fonts and shelves load
-    try { await Promise.race([document.fonts.load('700 24px "Plus Jakarta Sans"'), wait(900)]); } catch (e) { /* fallback font */ }
+    const pushed = opts.instant ? null : push(spot, 1.2, '#f4dcae');
+    try { await Promise.race([document.fonts.load('700 24px "Plus Jakarta Sans"'), wait(900)]); } catch (e) {}
     try { build(m); await pushed; } catch (e) { console.error(e); reset(); fadeTo(0, 200); return; }
     ctx.setPlayerVisible(false);
     openInterior();
@@ -176,7 +170,6 @@ export default function create(ctx) {
     fadeTo(0, reduce() ? 250 : 700);
   }
 
-  // ---------- interior ----------
   const PAL = [['#2f6b4f', '#c8553d', '#e0a84a', '#3b5b7a'], ['#6a4c93', '#2e86ab', '#e8a87c', '#41615a'], ['#8c2f39', '#1d3557', '#f1c453', '#4a4e69'], ['#33415c', '#5c677d', '#d68c45', '#2a6f6b'], ['#b5446e', '#f2a541', '#2b7a78', '#7a5c3e']];
   const ROWS = 4, PITCH = 1.2, Y0 = 0.25, FOV = 36;
   let sd = 7; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
@@ -239,7 +232,6 @@ export default function create(ctx) {
   const tip = h('div', { className: 'wl-tip', hidden: true }), tipT = h('b'), tipD = h('span'); tip.append(tipT, tipD); ui.append(tip);
   document.body.append(ui);
 
-  // reader
   const rTitle = h('h2'), rMeta = h('div', { className: 'wl-meta' }), rTags = h('div', { className: 'wl-tags' }), rSum = h('p', { className: 'wl-sum' });
   const rFrame = h('iframe', { title: 'Isi dokumen' });
   const rFull = h('a', { className: 'wl-btn', text: 'Buka penuh', target: '_blank', rel: 'noopener' }), rBack = h('button', { type: 'button', className: 'wl-btn ghost', text: 'Kembali ke rak' });
@@ -282,7 +274,6 @@ export default function create(ctx) {
       box(W + 0.2, 0.16, 1.05, woodMat, 0, H + 0.06, 0.02, g);
       const pl = new THREE.Mesh(new THREE.PlaneGeometry(2.7, 0.62), new THREE.MeshLambertMaterial({ map: plateTex(name, own.length ? `${own.length} dokumen` : 'kosong', 540, 124) }));
       pl.position.set(0, H + 0.62, 0.55); g.add(pl);
-      // fill rows: real books (row order 2,1,3,0), decor after them
       const order = [2, 1, 3, 0], inner = W - 0.4, rows = order.map(() => ({ items: [], used: 0 }));
       own.forEach((o) => {
         const w = 0.46 + (parseInt(String(o.b.slug || o.i).replace(/\W/g, '').slice(0, 4), 36) % 17) / 100, hh = 0.84 + rnd() * 0.2;
@@ -312,7 +303,6 @@ export default function create(ctx) {
       });
       if (!own.length) { const kp = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 0.42), new THREE.MeshLambertMaterial({ map: plateTex('kosong', '', 300, 84, true) })); kp.position.set(0, Y0 + 2 * PITCH + 0.5, 0.2); g.add(kp); }
     });
-    // room
     const total = cursor - GAP, mid = total / 2, RW = total + 60;
     const wallT = noiseTex('#e9d9b4', 0.03, [RW / 2, 6]), floorT = noiseTex('#8b5a30', 0.05, [RW / 1.5, 14], 'plank');
     const wall = new THREE.Mesh(new THREE.PlaneGeometry(RW, 14), new THREE.MeshLambertMaterial({ map: wallT })); wall.position.set(mid, 7, -0.5); scene.add(wall);
@@ -345,7 +335,6 @@ export default function create(ctx) {
     where.textContent = `${i + 1}/${cases.length} · ${cases[i].name}`; prevB.disabled = i === 0; nextB.disabled = i === cases.length - 1;
   }
 
-  // search
   function matchList(q) { const terms = norm(q).split(/\s+/).filter(Boolean); return terms.length ? books.filter((b) => terms.every((t) => b.hay.includes(t))) : null; }
   function renderResults() {
     const list = matchList(search.value), shown = list || books;
@@ -375,7 +364,6 @@ export default function create(ctx) {
     if (e.key === 'ArrowUp') { (bs[i - 1] || search).focus(); e.preventDefault(); }
   });
 
-  // reader
   function openReader(bk, from) {
     const b = bk.b; opener = from || document.activeElement;
     rTitle.textContent = String(b.title || ''); rMeta.textContent = [b.shelf, fmtDate(b.date)].filter(Boolean).join(' · ');
@@ -389,7 +377,6 @@ export default function create(ctx) {
   }
   rBack.addEventListener('click', closeReader);
 
-  // hover + tooltip
   function setHover(bk) {
     if (hovered === bk) return; hovered = bk; canvas.style.cursor = bk ? 'pointer' : '';
     if (bk) { tipT.textContent = String(bk.b.title || ''); tipD.textContent = fmtDate(bk.b.date); tip.hidden = false; } else tip.hidden = true;
@@ -401,7 +388,7 @@ export default function create(ctx) {
   canvas.addEventListener('pointerdown', (e) => {
     if (!inLib || !reader.hidden) return;
     drag = { id: e.pointerId, x: e.clientX, cx: camTo, moved: false, lx: e.clientX, lt: e.timeStamp, vx: 0 };
-    try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* older Safari */ }
+    try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
     setHover(pickAt(e)); resList.hidden = true; if (document.activeElement === search) search.blur();
   });
   canvas.addEventListener('pointermove', (e) => {
