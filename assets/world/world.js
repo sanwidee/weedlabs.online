@@ -1,5 +1,3 @@
-// Weed Labs voxel world: a scroll-built, Minecraft-style island where each product is an office.
-// Three.js is vendored next to this file and loaded lazily. Debug: add ?worldp=0.6 to freeze progress.
 const section = document.getElementById('world');
 if (section) init();
 
@@ -45,7 +43,6 @@ function build(THREE, { forcedP, reduced }) {
   sun.shadow.bias = -0.0008;
   scene.add(sun);
 
-  // ---------- pixel textures (16x16, nearest filter) ----------
   let seed = 7;
   const rnd = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
   const hexRgb = (h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
@@ -81,8 +78,7 @@ function build(THREE, { forcedP, reduced }) {
     planks: (hex) => lam('p' + hex, tex((x) => { const b = hexRgb(hex); for (let j = 0; j < 16; j++) for (let i = 0; i < 16; i++) px(x, i, j, shade(b, j % 4 === 3 ? 0.8 : 0.94 + rnd() * 0.1)); })),
   };
 
-  // ---------- world model ----------
-  const blocks = []; // {k: material key, x,y,z, at, w (transition width)}
+  const blocks = [];
   const occ = new Set();
   const key = (x, y, z) => `${x},${y},${z}`;
   function put(k, x, y, z, at, w = 0.035) { const id = key(x, y, z); if (occ.has(id)) return false; occ.add(id); blocks.push({ k, x, y, z, at, w }); return true; }
@@ -90,11 +86,9 @@ function build(THREE, { forcedP, reduced }) {
   const X0 = -15, X1 = 14, Z0 = -11, Z1 = 10;
   const plots = [];
   const inRect = (x, z, r) => x >= r.x0 && x <= r.x1 && z >= r.z0 && z <= r.z1;
-  // layout keeps every office off the camera's back diagonal so HQ never hides one
   const streets = (x, z) => z === 3 || (x === 6 && z <= 3) || (x === -6 && z >= -5);
   const pond = { x0: -12, x1: -8, z0: -9, z1: -6 };
 
-  // products: brand colours from _brand/<slug>.md and the live sites (9 Oct 2026)
   const P = [
     { id: 'hq', name: 'Weed Labs HQ', domain: 'weedlabs.online', href: '#products', dot: '#0d9373', r: { x0: -3, x1: 2, z0: -3, z1: 2 }, h: 6, wall: '#e9f7f2', corner: '#0d9373', roof: '#07705a', front: 'glass', at: [0.32, 0.47], hq: true },
     { id: 'qlipper', name: 'Qlipper', domain: 'qlipper.id', href: 'https://qlipper.id', dot: '#F59E0B', r: { x0: -12, x1: -8, z0: 4, z1: 8 }, h: 4, wall: '#FFFBF2', corner: '#F59E0B', roof: '#F59E0B', at: [0.48, 0.55] },
@@ -106,7 +100,6 @@ function build(THREE, { forcedP, reduced }) {
   P.forEach((p) => plots.push(p.r));
   const blocked = (x, z) => plots.some((r) => inRect(x, z, { x0: r.x0 - 2, x1: r.x1 + 2, z0: r.z0 - 2, z1: r.z1 + 2 })) || streets(x, z) || inRect(x, z, { x0: pond.x0 - 1, x1: pond.x1 + 1, z0: pond.z0 - 1, z1: pond.z1 + 1 });
 
-  // ground: grows outward from the centre block
   const maxD = Math.hypot(15, 11);
   for (let x = X0; x <= X1; x++) for (let z = Z0; z <= Z1; z++) {
     const d = Math.hypot(x + 0.5, z + 0.5);
@@ -119,7 +112,6 @@ function build(THREE, { forcedP, reduced }) {
     if (edge) { put('dirt', x, -1, z, at); put('stone', x, -2, z, at); }
   }
 
-  // trees on free grass, deterministic
   const trees = [];
   for (let i = 0; i < 600 && trees.length < 11; i++) {
     const x = X0 + 1 + Math.floor(rnd() * (X1 - X0 - 2)), z = Z0 + 1 + Math.floor(rnd() * (Z1 - Z0 - 2));
@@ -139,7 +131,6 @@ function build(THREE, { forcedP, reduced }) {
     }
   });
 
-  // offices
   function office(p) {
     const { r, h } = p, [a0, a1] = p.at, H = h + 2;
     const atY = (y) => a0 + (a1 - a0) * (y / H) + rnd() * 0.004;
@@ -158,7 +149,7 @@ function build(THREE, { forcedP, reduced }) {
     for (let x = r.x0; x <= r.x1; x++) for (let z = r.z0; z <= r.z1; z++) put('p' + p.roof, x, h + 1, z, atY(h + 1));
     for (let x = r.x0; x <= r.x1; x++) for (let z = r.z0; z <= r.z1; z++) if (x === r.x0 || x === r.x1 || z === r.z0 || z === r.z1) put('s' + p.corner, x, h + 2, z, atY(h + 2));
     if (p.awning) for (let x = r.x0; x <= r.x1; x++) put('p' + p.awning, x, 3, r.z1 + 1, atY(3));
-    if (p.hq) { // rooftop sprout, the logo in blocks
+    if (p.hq) {
       const cx = 0, cz = 0, y0 = h + 2, at = a1;
       put('s#07705a', cx, y0, cz, at); put('s#07705a', cx, y0 + 1, cz, at); put('s#07705a', cx, y0 + 2, cz, at);
       [[-1, 3], [-2, 4], [-3, 4], [1, 3], [2, 4], [3, 5]].forEach(([dx, dy]) => put('sprout', cx + dx, y0 + dy, cz, at + 0.004));
@@ -174,14 +165,13 @@ function build(THREE, { forcedP, reduced }) {
       else if ((edgeX || edgeZ) && (y === 3 || y === p.h)) put('pole', x, y, z, atY(y));
       else if ((x === r.x1 || z === r.z1) && y <= 2 && (edgeX || edgeZ)) put('s#198A86', x, y, z, atY(y));
     }
-    const cx = r.x1 + 1, cz = r.z0; // crane
+    const cx = r.x1 + 1, cz = r.z0;
     for (let y = 1; y <= 9; y++) put('s#FFD241', cx, y, cz, atY(y));
     for (let dx = -4; dx <= 2; dx++) put('s#FFD241', cx + dx, 9, cz, atY(9));
     put('s#0F1F1C', cx - 3, 8, cz, atY(9)); put('s#FFF3DF', cx - 3, 7, cz, atY(9));
   }
   P.forEach((p) => (p.scaffold ? scaffold(p) : office(p)));
 
-  // clouds drift above the island
   const clouds = [];
   [[-14, -13], [0, -15], [12, -12], [-17, 1]].forEach(([cx, cz], c) => {
     const w = 3 + Math.floor(rnd() * 3), d = 2, at = 0.84 + c * 0.015;
@@ -190,7 +180,6 @@ function build(THREE, { forcedP, reduced }) {
     clouds.push({ ids, speed: 0.25 + rnd() * 0.3, phase: rnd() * 6 });
   });
 
-  // ---------- instancing ----------
   const geo = new THREE.BoxGeometry(1, 1, 1);
   function materialFor(k) {
     if (k === 'grass') return [M.grassSide(), M.grassSide(), M.grassTop(), M.dirt(), M.grassSide(), M.grassSide()];
@@ -232,7 +221,6 @@ function build(THREE, { forcedP, reduced }) {
     meshes.forEach((m) => { m.instanceMatrix.needsUpdate = true; });
   }
 
-  // ---------- labels (real links, the accessible path) ----------
   const labels = P.map((p) => {
     const a = document.createElement('a');
     a.className = 'world-label' + (p.hq ? ' world-label--hq' : '');
@@ -254,7 +242,6 @@ function build(THREE, { forcedP, reduced }) {
     });
   }
 
-  // ---------- story beats ----------
   const beats = [
     [0, 'Everything here started as one block.'],
     [0.15, 'Ground first. Something that grows comes next.'],
@@ -271,12 +258,11 @@ function build(THREE, { forcedP, reduced }) {
     section.classList.toggle('world--moving', p > 0.02);
   }
 
-  // ---------- camera ----------
   let pointerX = 0;
   section.addEventListener('pointermove', (e) => { const r = section.getBoundingClientRect(); pointerX = ((e.clientX - r.left) / r.width - 0.5) * 2; });
   function placeCamera(p) {
     const aspect = canvas.clientWidth / Math.max(1, canvas.clientHeight);
-    const zoomIn = p < 0.12 ? 1 + (0.12 - p) * 20 : 1; // start close on the first block
+    const zoomIn = p < 0.12 ? 1 + (0.12 - p) * 20 : 1;
     const halfH = Math.max(16.5, (aspect < 1 ? 16 : 19.5) / aspect) / zoomIn;
     camera.left = -halfH * aspect; camera.right = halfH * aspect; camera.top = halfH; camera.bottom = -halfH;
     camera.updateProjectionMatrix();
@@ -307,7 +293,6 @@ function build(THREE, { forcedP, reduced }) {
   function frame(now) {
     const dt = Math.min(0.05, (now - last) / 1000); last = now;
     const p = progress();
-    // idle: only the clouds move, so redraw at ~20fps instead of every frame
     const idle = Math.abs(p - lastP) < 1e-4 && pointerX === lastPointer;
     if (visible && (!idle || now - lastDraw > 50)) {
       lastP = p; lastPointer = pointerX; lastDraw = now;
